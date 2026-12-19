@@ -23,9 +23,7 @@ def show_run(
     path = store.run_path(run_id)
     return {
         "run": store.get_run(run_id).model_dump(mode="json"),
-        "artifacts": sorted(
-            item.name for item in path.iterdir() if item.is_file()
-        ),
+        "artifacts": sorted(item.name for item in path.iterdir() if item.is_file()),
     }
 
 

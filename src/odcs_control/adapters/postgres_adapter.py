@@ -23,7 +23,7 @@ def observe_selected_schema(pipeline: PipelineSettings) -> dict[str, TableSchema
     """
     with psycopg.connect(source_connection_url(pipeline)) as connection:
         with connection.cursor() as cursor:
-            cursor.execute(query, (pipeline.source.schema, list(pipeline.source.tables)))
+            cursor.execute(query, (pipeline.source.source_schema, list(pipeline.source.tables)))
             for table_name, column_name, data_type, udt_name, is_nullable in cursor:
                 logical_type = normalise_logical_type(str(udt_name or data_type))
                 columns[str(table_name)].append(

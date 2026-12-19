@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -12,8 +12,11 @@ class ConfigurationError(RuntimeError):
     """Raised when repository configuration is missing or invalid."""
 
 
+SettingsT = TypeVar("SettingsT", bound="SettingsModel")
+
+
 class SettingsModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
 
 class EnvironmentSettings(SettingsModel):
@@ -24,7 +27,7 @@ class EnvironmentSettings(SettingsModel):
 
 class SourceSettings(SettingsModel):
     connection_url_env: str
-    schema: str
+    source_schema: str = Field(alias="schema")
     tables: tuple[str, ...]
 
 
@@ -85,7 +88,7 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return content
 
 
-def _parse(model: type[SettingsModel], content: dict[str, Any], path: Path) -> Any:
+def _parse(model: type[SettingsT], content: dict[str, Any], path: Path) -> SettingsT:
     try:
         return model.model_validate(content)
     except ValidationError as exc:
@@ -107,7 +110,7 @@ def load_pipeline(name: str, root: Path | None = None) -> PipelineSettings:
         raise ConfigurationError(f"Pipeline name in {path} must be {name!r}")
     if not settings.source.tables:
         raise ConfigurationError(f"Pipeline {name!r} must select at least one source table")
-    if len(set(settings.source.tables)) != len(settings.source.tables):
+    if len(set(settings.source.tables)) != len(set(settings.source.tables)):
         raise ConfigurationError(f"Pipeline {name!r} contains duplicate source tables")
     return settings.model_copy(
         update={

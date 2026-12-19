@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from odcs_control.adapters.dataform_adapter import CommandResult, DataformAdapter
+from odcs_control.adapters.datacontract_adapter import CommandResult
+from odcs_control.adapters.dataform_adapter import DataformAdapter
 from odcs_control.settings import load_pipeline
 
 

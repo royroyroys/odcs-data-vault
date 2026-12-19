@@ -49,8 +49,10 @@ def plan_drift(
     store = LocalArtifactStore(environment.artifacts_dir)
     record = store.start_run("drift", environment_name, pipeline_name, policy_name)
     blocked = should_block(decisions)
-    status = RunStatus.FAILED if blocked else (
-        RunStatus.REVIEW_REQUIRED if decisions else RunStatus.SUCCEEDED
+    status = (
+        RunStatus.FAILED
+        if blocked
+        else (RunStatus.REVIEW_REQUIRED if decisions else RunStatus.SUCCEEDED)
     )
     message = (
         f"Detected {len(decisions)} drift item(s); policy {policy_name} blocks this run."
@@ -88,10 +90,16 @@ def _markdown_report(report: dict[str, object]) -> str:
     if not decisions:
         lines.append("No schema drift detected across the selected contracted tables.")
         return "\n".join(lines) + "\n"
-    lines.extend(["| Table | Column | Change | Expected | Observed | Action | Review |", "| --- | --- | --- | --- | --- | --- | --- |"])
+    lines.extend(
+        [
+            "| Table | Column | Change | Expected | Observed | Action | Review |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    template = "| {table} | {column} | {kind} | {expected} | {observed} | {action} | {review} |"
     for item in decisions:
         lines.append(
-            "| {table} | {column} | {kind} | {expected} | {observed} | {action} | {review} |".format(
+            template.format(
                 table=item["table"],
                 column=item["column"] or "",
                 kind=item["kind"],

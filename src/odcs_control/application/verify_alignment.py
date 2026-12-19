@@ -1,18 +1,12 @@
 from __future__ import annotations
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
-from odcs_control.settings import load_pipeline
+from odcs_control.settings import contract_locations, load_pipeline
 
 
 def verify_source(pipeline_name: str) -> CommandResult:
     pipeline = load_pipeline(pipeline_name)
-    contract = next(
-        contract
-        for contract in __import__(
-            "odcs_control.settings", fromlist=["contract_locations"]
-        ).contract_locations().values()
-        if contract.name == pipeline.contract.name
-    )
+    contract = contract_locations()[pipeline.contract.name]
     return DataContractAdapter().test(contract, pipeline.contract.postgres_server)
 
 

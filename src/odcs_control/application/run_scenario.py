@@ -75,9 +75,7 @@ def run_scenario(
         revert_scenario(name, environment_name, root)
 
 
-def _execute(
-    name: str, filename: str, environment_name: str, root: Path | None
-) -> dict[str, str]:
+def _execute(name: str, filename: str, environment_name: str, root: Path | None) -> dict[str, str]:
     root = root or find_repo_root()
     environment = load_environment(environment_name, root)
     _guard(environment.allow_scenarios, environment_name)
@@ -92,7 +90,8 @@ def _execute(
 
 def _definition(name: str, root: Path) -> dict[str, Any]:
     if name not in scenario_names(root):
-        raise ScenarioError(f"Unknown scenario {name!r}. Available: {', '.join(scenario_names(root))}")
+        available = ", ".join(scenario_names(root))
+        raise ScenarioError(f"Unknown scenario {name!r}. Available: {available}")
     path = root / "scenarios" / name / "scenario.yaml"
     content = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(content, dict) or content.get("name") != name:

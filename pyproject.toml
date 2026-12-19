@@ -61,3 +61,11 @@ python_version = "3.11"
 strict = true
 packages = ["odcs_control"]
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["dlt", "dlt.*", "psycopg", "nicegui", "nicegui.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["odcs_control.ui.*"]
+disable_error_code = ["untyped-decorator"]

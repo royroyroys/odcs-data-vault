@@ -62,7 +62,7 @@ class DataContractAdapter:
         )
 
     @staticmethod
-    def _base_contract(contract: ContractLocation, against: str, root: Path):
+    def _base_contract(contract: ContractLocation, against: str, root: Path) -> _BaseContract:
         return _BaseContract(contract, against, root)
 
 

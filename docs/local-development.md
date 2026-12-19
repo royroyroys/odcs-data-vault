@@ -17,13 +17,18 @@ uv run odcs-control doctor
 
 The sandbox and some remote filesystems do not support virtual-environment symlinks. If necessary, place `UV_PROJECT_ENVIRONMENT` on a filesystem that supports them.
 
+The full setup installs every showcase integration. For the headless core alone, use `uv sync --no-dev`. The CLI itself uses `argparse`; Pydantic and PyYAML are the only direct runtime libraries. Install `pipeline`, `contracts` or `ui` extras only when those integrations are needed. Development adds only pytest, Ruff and ty.
+
 ## Checks
 
 ```bash
 make check
 make test
 make test-integration
+make performance
 ```
+
+The performance command uses only the standard library for timing and memory sampling. It writes `performance.json` to a new run directory under `.artifacts/runs`. See `docs/operations.md` for the local baseline and measurement limits.
 
 ## Demonstrations
 

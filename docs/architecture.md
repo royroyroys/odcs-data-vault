@@ -2,7 +2,7 @@
 
 ## Control plane
 
-`odcs-control` coordinates application services. Typer and NiceGUI are two entry points to the same use cases; neither owns the drift rules.
+`odcs-control` coordinates application services. The standard-library CLI and NiceGUI are two entry points to the same use cases; neither owns the drift rules.
 
 ```text
 CLI and NiceGUI

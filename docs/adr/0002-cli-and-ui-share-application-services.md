@@ -6,7 +6,7 @@ Accepted
 
 ## Decision
 
-Typer and NiceGUI call the same Python application use cases. NiceGUI does not shell out to the CLI and is not required by ingestion or CI.
+An argparse-based CLI and NiceGUI call the same Python application use cases. The CLI uses the standard library to keep the headless control plane small and fast to start. NiceGUI does not shell out to the CLI and is not required by ingestion or CI.
 
 ## Consequences
 

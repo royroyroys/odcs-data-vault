@@ -8,7 +8,7 @@ The central rule is that the reviewed ODCS contract is the agreement, while dlt'
 
 This repository contains the initial working foundation:
 
-- A Typer CLI and NiceGUI entry point sharing the same application services.
+- A standard-library CLI and NiceGUI entry point sharing the same application services.
 - ODCS source and consumer-product contracts.
 - A local PostgreSQL fixture with selected and excluded tables.
 - Contract-to-source schema-drift models and controlled, strict and availability policies.
@@ -54,6 +54,8 @@ The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer 
 Prerequisites: Python 3.15.2, uv 0.13.13 or a later 0.13 release, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
 
 The Python toolchain uses the Astral stack throughout: uv for interpreters, environments and dependencies, `uv_build` for packaging, Ruff for linting and formatting, and ty for type checking. Development tools are defined in uv's native `dependency-groups` and executed with `uv run`.
+
+The headless core has only two direct runtime libraries: Pydantic for validated settings and PyYAML for ODCS and repository configuration. The CLI uses `argparse` from the standard library. dlt, datacontract-cli and NiceGUI remain separate extras so headless configuration, drift and performance checks do not install the full integration stack.
 
 ```bash
 make setup
@@ -115,9 +117,10 @@ odcs-control scenarios revert additive-attribute
 odcs-control scenarios run additive-attribute --policy controlled
 odcs-control scenarios reset
 
-# Run evidence and UI
+# Run evidence, local performance and UI
 odcs-control runs list
 odcs-control runs show RUN_ID
+odcs-control performance run
 odcs-control ui serve --port 8080
 ```
 

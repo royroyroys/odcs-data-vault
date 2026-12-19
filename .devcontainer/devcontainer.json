@@ -1,0 +1,25 @@
+{
+  "name": "ODCS Data Vault",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/terraform:1": {},
+    "ghcr.io/devcontainers/features/gcloud-cli:1": {}
+  },
+  "postCreateCommand": "uv sync --all-extras && npm ci --prefix dataform",
+  "forwardPorts": [8080],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "charliermarsh.ruff",
+        "ms-python.python",
+        "hashicorp.terraform"
+      ]
+    }
+  }
+}

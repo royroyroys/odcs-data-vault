@@ -12,6 +12,11 @@ variable "name_suffix" {
   default = "dev"
 }
 
+variable "dataset_suffix" {
+  type    = string
+  default = ""
+}
+
 variable "artifact_bucket_name" {
   type = string
 }

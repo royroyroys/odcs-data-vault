@@ -16,6 +16,7 @@ module "warehouse" {
   project_id           = var.project_id
   region               = var.region
   name_suffix          = var.name_suffix
+  dataset_suffix       = var.name_suffix
   artifact_bucket_name = var.artifact_bucket_name
 
   depends_on = [module.project_services]

@@ -92,8 +92,21 @@ def test_compile_showcase_is_deterministic(tmp_path):
     assert first["written"] and not second["written"]
 
     assert compile_showcase(root=root, check=True, environ={})["stale"] == []
-    outputs[0].write_text("{}", encoding="utf-8")
+
+    # Committed artefacts are flagged stale in check mode...
+    outputs[1].write_text("{}", encoding="utf-8")
     assert compile_showcase(root=root, check=True, environ={})["stale"]
+    outputs[1].write_bytes(snapshot[1])
+
+    # ...while git-ignored build artefacts are regenerated, never flagged.
+    outputs[0].write_text("{}", encoding="utf-8")
+    regenerated = compile_showcase(root=root, check=True, environ={})
+    assert regenerated["stale"] == []
+    assert outputs[0].read_bytes() == snapshot[0]
+    outputs[0].unlink()
+    fresh_clone = compile_showcase(root=root, check=True, environ={})
+    assert fresh_clone["stale"] == []
+    assert outputs[0].read_bytes() == snapshot[0]
 
     tfvars = json.loads(snapshot[0])
     assert tfvars["landing_dataset"] == "odcs_demo"

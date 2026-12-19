@@ -106,6 +106,8 @@ make demo-fail  # load sample_data/red: the contract gate halts before Dataform 
 make down       # tofu destroy removes everything
 ```
 
+Before `make up`, copy `terraform/examples/quickstart/terraform.tfvars.example` to `terraform.tfvars` in the same directory and set your project ID. `sandbox run` configures Dataform for you: it writes the gitignored `dataform/.df-credentials.json` (ADC-based) and points `dataform/workflow_settings.yaml` at your project, then runs only the generated sandbox models, never the curated retail example. Restore the placeholder afterwards with `git checkout -- dataform/workflow_settings.yaml` if you want a clean tree. Optional overrides: `GCP_LOCATION` (default `US`, keep it aligned with the quickstart `region`), `DATASET_PREFIX` and `ENV`.
+
 The showcase contract (`contracts/showcase/sandbox_retail/`) is portable: its BigQuery server interpolates `${GCP_PROJECT}`, `${DATASET_PREFIX:-odcs_demo}`, `${GCP_LOCATION:-US}` and `${ENV:-sandbox}`, so anyone can clone, set a project ID and run. `odcs-control contracts compile` turns it into two deterministic artefacts: `generated_contracts.auto.tfvars.json` for the OpenTofu quickstart and `dataform/includes/contracts.json`, which the generated Dataform JavaScript uses to build staging views, SHA256 hash keys with collision codes, hashdiffs, incremental hubs, satellites and links, and uniqueness assertions.
 
 To add your own contract, copy the showcase directory, keep `apiVersion: v3.2.0`, adjust the schema and Data Vault `customProperties`, then run `uv run odcs-control contracts lint` and `uv run odcs-control contracts compile`.

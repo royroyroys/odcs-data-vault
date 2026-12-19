@@ -4,7 +4,7 @@ The GitHub integration used for the initial repository build did not have permis
 
 ## Pull requests
 
-Run Python lint, formatting, mypy and unit tests; ODCS lint and compatibility checks; Postgres integration and scenario tests; Dataform compilation; Terraform formatting and validation; and NiceGUI import checks.
+Run Python lint, formatting, ty and unit tests through uv; ODCS lint and compatibility checks; Postgres integration and scenario tests; Dataform compilation; Terraform formatting and validation; and NiceGUI import checks.
 
 ## Development deployment
 

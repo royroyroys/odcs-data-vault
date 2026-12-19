@@ -51,7 +51,9 @@ The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer 
 
 ## Local setup
 
-Prerequisites: Python 3.11, uv, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
+Prerequisites: Python 3.15.2, uv 0.13.13 or a later 0.13 release, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
+
+The Python toolchain uses the Astral stack throughout: uv for interpreters, environments and dependencies, `uv_build` for packaging, Ruff for linting and formatting, and ty for type checking. Development tools are defined in uv's native `dependency-groups` and executed with `uv run`.
 
 ```bash
 make setup

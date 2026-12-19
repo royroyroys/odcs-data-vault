@@ -24,7 +24,7 @@ source-reset: ## Restore the source fixture and remove scenario changes
 check: ## Run static checks and read-only configuration checks
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run mypy
+	uv run ty check
 	uv run odcs-control config validate
 	uv run odcs-control contracts lint
 	cd dataform && dataform compile

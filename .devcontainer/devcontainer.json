@@ -17,6 +17,7 @@
     "vscode": {
       "extensions": [
         "charliermarsh.ruff",
+        "astral-sh.ty",
         "ms-python.python",
         "hashicorp.terraform"
       ]

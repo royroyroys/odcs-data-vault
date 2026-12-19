@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Use the devcontainer, or install Python 3.11, uv, Docker, Node.js 22 and Terraform.
+Use the devcontainer, or install Python 3.15.2, uv 0.13.13 or a later 0.13 release, Docker, Node.js 22.12 or newer and Terraform. Python dependencies, the build backend, Ruff and ty are managed through uv.
 
 ## Setup
 

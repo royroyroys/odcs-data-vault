@@ -45,7 +45,7 @@ class DataContractAdapter:
                 returncode=127,
                 output=(
                     "datacontract executable not found. Run `make setup` to install the "
-                    "isolated Python 3.14 uv tool."
+                    "isolated Python 3.15 uv tool."
                 ),
             )
         command = (self.executable, *arguments)

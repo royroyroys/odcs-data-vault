@@ -55,7 +55,7 @@ Prerequisites: Python 3.15.2, uv 0.14.0 or a later 0.14 release, Docker and Node
 
 The Python toolchain uses the Astral stack throughout: uv for interpreters, environments and dependencies, `uv_build` for packaging, Ruff for linting and formatting, and ty for type checking. Development tools are defined in uv's native `dependency-groups` and executed with `uv run`.
 
-The headless core has only two direct runtime libraries: Pydantic for validated settings and PyYAML for ODCS and repository configuration. The CLI uses `argparse` from the standard library. dlt and NiceGUI 4.2 remain separate extras. `make setup` installs Dataform CLI 3.2.1 from the npm manifest and datacontract-cli 1.3.0 as an isolated Python 3.14 uv tool because its latest release does not yet declare Python 3.15 support.
+The headless core has only two direct runtime libraries: Pydantic for validated settings and PyYAML for ODCS and repository configuration. The CLI uses `argparse` from the standard library. dlt and NiceGUI 4.2 remain separate extras. `make setup` installs Dataform CLI 3.2.1 from the npm manifest and datacontract-cli 1.3.0 as an isolated Python 3.15 uv tool. Upstream currently declares support through Python 3.14, so Python 3.15 is an intentional compatibility test rather than a claim of official support.
 
 Dependabot checks Python, npm, Terraform, GitHub Actions, Docker and devcontainer dependencies every Monday at 06:00 UTC. It opens reviewable update pull requests but never merges them automatically. The expanded configuration takes effect when it reaches the default branch. See `docs/automation.md`.
 

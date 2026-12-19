@@ -15,7 +15,7 @@ Use the devcontainer, or install Python 3.15.2, uv 0.14.0 or a later 0.14 releas
 | NiceGUI | 4.2.x |
 | Dataform CLI and core | 3.2.1 |
 | Node.js | 26.15.1 LTS |
-| datacontract-cli | 1.3.0 in an isolated Python 3.14 environment |
+| datacontract-cli | 1.3.0 in an isolated Python 3.15 compatibility-test environment |
 
 Version constraints live in `pyproject.toml`, `package.json` and `tooling/requirements.txt`. Node 27 is still prerelease and is not used by the showcase. Committing fully resolved Python and npm lockfiles remains a separate Phase 1 task, so this documentation does not assume that those files exist locally.
 
@@ -34,7 +34,7 @@ The sandbox and some remote filesystems do not support virtual-environment symli
 
 For the headless core alone, use `uv sync --no-dev`. The CLI itself uses `argparse`; Pydantic and PyYAML are the only direct runtime libraries. Install the `pipeline` or `ui` extra only when needed. Development adds only pytest, Ruff and ty. The UI extra requires NiceGUI 4.2 or later within 4.x.
 
-`make setup` runs `npm install --no-package-lock` for the repository-local Dataform CLI and installs datacontract-cli through uv using `tooling/requirements.txt` as a constraint. The datacontract CLI runs under Python 3.14 because its latest release declares Python 3.10 to 3.14 support. This keeps the application and its other integrations on Python 3.15 without relying on an unsupported datacontract installation. Dataform's npm dependencies remain outside `dataform/`, preserving its isolated-core layout.
+`make setup` runs `npm install --no-package-lock` for the repository-local Dataform CLI and installs datacontract-cli through uv using `tooling/requirements.txt` as a constraint. The datacontract CLI runs in an isolated Python 3.15 environment to keep its dependency set separate from the application. Upstream currently declares Python 3.10 to 3.14 support, so Python 3.15 is an intentional compatibility test, not a claim of official support. Installation, both ODCS lint checks and same-revision `changelog` and `breaking` smoke checks passed under Python 3.15.2; live PostgreSQL and BigQuery contract tests remain unverified. Dataform's npm dependencies remain outside `dataform/`, preserving its isolated-core layout.
 
 ## Dependency updates
 

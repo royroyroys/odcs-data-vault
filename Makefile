@@ -11,7 +11,7 @@ help: ## Show available targets
 
 setup: ## Install Python, contract and Dataform development tools
 	uv sync --all-extras
-	uv tool install --force --python 3.14 --constraints tooling/requirements.txt "datacontract-cli[bigquery,postgres]"
+	uv tool install --force --python 3.15 --constraints tooling/requirements.txt "datacontract-cli[bigquery,postgres]"
 	npm install --no-package-lock
 
 source-up: ## Start the synthetic PostgreSQL source

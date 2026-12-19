@@ -12,7 +12,7 @@ WITH staged AS (
     order_hk,
     updated_at AS load_timestamp,
     record_source
-  FROM ${ref("stg_orders")}
+  FROM ${ref("raw_vault", "stg_orders")}
 )
 SELECT * FROM staged
 ${when(incremental(), `WHERE customer_order_hk NOT IN (SELECT customer_order_hk FROM ${self()})`)}

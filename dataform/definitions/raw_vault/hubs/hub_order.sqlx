@@ -11,7 +11,7 @@ WITH staged AS (
     order_id AS order_bk,
     updated_at AS load_timestamp,
     record_source
-  FROM ${ref("stg_orders")}
+  FROM ${ref("raw_vault", "stg_orders")}
   QUALIFY ROW_NUMBER() OVER (
     PARTITION BY order_hk ORDER BY updated_at DESC
   ) = 1

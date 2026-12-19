@@ -11,7 +11,7 @@ SELECT
   TO_HEX(MD5(COALESCE(email, ''))) AS hash_diff,
   email,
   record_source
-FROM ${ref("stg_customers")} AS staged
+FROM ${ref("raw_vault", "stg_customers")} AS staged
 ${when(incremental(), `WHERE NOT EXISTS (
   SELECT 1 FROM ${self()} AS existing
   WHERE existing.customer_hk = staged.customer_hk

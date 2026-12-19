@@ -10,7 +10,7 @@ WITH current_customer AS (
     SELECT
       *,
       ROW_NUMBER() OVER (PARTITION BY customer_hk ORDER BY effective_at DESC) AS row_number
-    FROM ${ref("sat_customer_details")}
+    FROM ${ref("raw_vault", "sat_customer_details")}
   )
   WHERE row_number = 1
 ),
@@ -20,7 +20,7 @@ current_order AS (
     SELECT
       *,
       ROW_NUMBER() OVER (PARTITION BY order_hk ORDER BY effective_at DESC) AS row_number
-    FROM ${ref("sat_order_details")}
+    FROM ${ref("raw_vault", "sat_order_details")}
   )
   WHERE row_number = 1
 )
@@ -31,10 +31,10 @@ SELECT
   current_order.order_status,
   current_order.order_total,
   current_order.effective_at AS updated_at
-FROM ${ref("link_customer_order")} AS link
-JOIN ${ref("hub_customer")} AS hub_customer
+FROM ${ref("raw_vault", "link_customer_order")} AS link
+JOIN ${ref("raw_vault", "hub_customer")} AS hub_customer
   ON link.customer_hk = hub_customer.customer_hk
-JOIN ${ref("hub_order")} AS hub_order
+JOIN ${ref("raw_vault", "hub_order")} AS hub_order
   ON link.order_hk = hub_order.order_hk
 JOIN current_customer
   ON hub_customer.customer_hk = current_customer.customer_hk

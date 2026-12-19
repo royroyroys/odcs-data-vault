@@ -5,6 +5,7 @@ DATAFORM ?= $(CURDIR)/node_modules/.bin/dataform
 TOFU ?= tofu
 
 .PHONY: help setup source-up source-down source-reset check test test-integration test-e2e performance demo ui \
+	up down demo-pass demo-fail \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
 help: ## Show available targets
@@ -24,14 +25,18 @@ source-down: ## Stop the local source database
 source-reset: ## Restore the source fixture and remove scenario changes
 	$(UV_RUN) odcs-control scenarios reset
 
-check: ## Run static checks and read-only configuration checks
+check: ## Run all offline linters, type checks, unit tests and compilation
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run ty check
 	uv run odcs-control config validate
 	uv run odcs-control contracts lint
+	uv run odcs-control contracts compile --check
+	uv run pytest tests/unit
 	cd dataform && $(DATAFORM) compile
 	$(TOFU) -chdir=terraform/environments/dev fmt -check -recursive
+	$(TOFU) -chdir=terraform/examples/quickstart init -backend=false -input=false
+	$(TOFU) -chdir=terraform/examples/quickstart validate
 
 test: ## Run unit tests
 	uv run pytest tests/unit
@@ -50,6 +55,25 @@ demo: ## Run the complete pipeline against the selected environment
 
 ui: ## Start NiceGUI against the selected environment
 	$(UV_RUN) odcs-control --env $(ENV) ui serve --port 8080
+
+up: ## Compile contracts and create the sandbox GCP environment (uses your ADC)
+	uv run odcs-control contracts compile
+	$(TOFU) -chdir=terraform/examples/quickstart init
+	$(TOFU) -chdir=terraform/examples/quickstart apply
+
+down: ## Destroy the sandbox GCP environment
+	$(TOFU) -chdir=terraform/examples/quickstart destroy
+
+demo-pass: ## Load valid samples, pass the contract gate and build the vault
+	$(UV_RUN) odcs-control sandbox run sample_data/green
+
+demo-fail: ## Show a contract breach halting the pipeline before Dataform
+	@if $(UV_RUN) odcs-control sandbox run sample_data/red; then \
+		echo "ERROR: the red path unexpectedly passed the contract gate"; \
+		exit 1; \
+	else \
+		echo "Contract gate halted the pipeline before Dataform, as expected."; \
+	fi
 
 infra-bootstrap: ## Provision remote state and GitHub identity foundations
 	$(TOFU) -chdir=terraform/bootstrap init

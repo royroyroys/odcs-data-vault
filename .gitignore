@@ -13,10 +13,17 @@ dist/
 # Local configuration and secrets
 .env
 .dlt/secrets.toml
+*.tfvars
+!*.tfvars.example
 *.tfvars.local
+*.auto.tfvars.json
 *.pem
 *.key
 service-account*.json
+service_account*.json
+credentials*.json
+*-credentials.json
+dataform/.df-credentials.json
 
 # Runtime evidence
 .artifacts/

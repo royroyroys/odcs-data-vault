@@ -97,6 +97,13 @@ def _contracts(args: argparse.Namespace) -> int:
         test_contract,
     )
 
+    if args.action == "compile":
+        from odcs_control.application.compile_contracts import compile_showcase
+
+        result = compile_showcase(check=args.check)
+        _emit(args, result)
+        return 4 if args.check and result["stale"] else 0
+
     if args.action == "lint":
         results = lint_contracts(args.contract)
     elif args.action == "test":
@@ -227,6 +234,14 @@ def _performance(args: argparse.Namespace) -> int:
     return 0
 
 
+def _sandbox(args: argparse.Namespace) -> int:
+    from odcs_control.application.run_sandbox import run_sandbox
+
+    result = run_sandbox(args.payload_dir)
+    _emit(args, result)
+    return 0 if result["status"] == "succeeded" else 4
+
+
 def _command(
     commands: Any,
     name: str,
@@ -272,6 +287,8 @@ def _parser() -> argparse.ArgumentParser:
     group = _group(commands, "contracts", "Lint, test and compare ODCS contracts")
     command = _command(group, "lint", _contracts, "Lint registered contracts")
     command.add_argument("--contract")
+    command = _command(group, "compile", _contracts, "Compile showcase contracts")
+    command.add_argument("--check", action="store_true", help="Fail if outputs are stale")
     for action in ("test", "changelog", "breaking"):
         command = _command(group, action, _contracts, f"Run contract {action}")
         command.add_argument("--contract", required=True)
@@ -313,6 +330,10 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("name")
         if action == "run":
             command.add_argument("--policy", default="controlled")
+
+    group = _group(commands, "sandbox", "Run the green/red showcase demo")
+    command = _command(group, "run", _sandbox, "Load payloads, gate, then transform")
+    command.add_argument("payload_dir", help="Directory of *.json payloads, one per table")
 
     group = _group(commands, "runs", "Inspect local run evidence")
     _command(group, "list", _runs, "List runs")

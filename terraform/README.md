@@ -14,6 +14,8 @@ The directory name, `.tf` files and `terraform` configuration blocks remain Terr
 
 Landing datasets and tables come from the compiled contract: `uv run odcs-control contracts compile` writes `generated_contracts.auto.tfvars.json` (git-ignored) into the quickstart, feeding the reusable `modules/contract_landing` module.
 
+Landing tables use `lifecycle { ignore_changes = [schema] }`: OpenTofu creates them from the compiled contract, then dlt owns physical schema evolution (including its `_dlt_load_id` and `_dlt_id` columns), so a second `make up` never diffs against dlt's evolved schema.
+
 ## Environments
 
 - `dev` is a persistent demonstration environment.

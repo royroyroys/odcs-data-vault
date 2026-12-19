@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Use the devcontainer, or install Python 3.15.2, uv 0.14.0 or a later 0.14 release, Docker, Node.js 26.15.1 LTS and OpenTofu 1.13.12. Python dependencies, the build backend, Ruff and ty are managed through uv.
+Use the devcontainer, or install Python 3.12 or later (3.15.2 is the tested baseline; unit tests also pass on 3.12), uv 0.14.0 or a later 0.14 release, Docker, Node.js 26.15.1 LTS and OpenTofu 1.13.12. Python dependencies, the build backend, Ruff and ty are managed through uv.
 
 ## Toolchain baseline
 

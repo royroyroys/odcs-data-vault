@@ -1,0 +1,18 @@
+name: retail_postgres
+source:
+  connection_url_env: RETAIL_POSTGRES_URL
+  schema: retail
+  tables:
+    - customers
+    - orders
+contract:
+  name: retail_source
+  path: contracts/sources/retail_postgres/contract.odcs.yaml
+  postgres_server: postgres
+  bigquery_server: bigquery
+destination:
+  dataset: retail_raw
+dataform:
+  project_dir: dataform
+  product_contract: contracts/products/customer_orders/contract.odcs.yaml
+  product_server: bigquery

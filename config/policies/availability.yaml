@@ -1,0 +1,12 @@
+name: availability
+description: Preserve row delivery by discarding uncontracted values with visible evidence.
+dlt_schema_contract:
+  tables: freeze
+  columns: discard_value
+  data_type: freeze
+drift:
+  added_columns: discard
+  removed_columns: block
+  changed_types: block
+  changed_nullability: block
+  business_key_changes: block

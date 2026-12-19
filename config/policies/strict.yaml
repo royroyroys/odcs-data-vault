@@ -1,0 +1,9 @@
+name: strict
+description: Reject every dlt-recognised physical schema change.
+dlt_schema_contract: freeze
+drift:
+  added_columns: block
+  removed_columns: block
+  changed_types: block
+  changed_nullability: block
+  business_key_changes: block

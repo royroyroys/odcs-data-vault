@@ -1,0 +1,6 @@
+[runtime]
+log_level = "INFO"
+
+# Non-secret dlt configuration belongs here. Credentials belong in the
+# gitignored .dlt/secrets.toml locally and in CI secret or workload identity
+# configuration in deployed environments.

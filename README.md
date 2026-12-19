@@ -1,2 +1,161 @@
-# odcs-data-vault
-Contract-governed Data Vault showcase using ODCS, dlt, Dataform, BigQuery, Terraform, NiceGUI and GitHub Actions.
+# ODCS Data Vault
+
+A reference architecture for contract-governed data delivery from PostgreSQL to a BigQuery Data Vault. The repository combines ODCS 3.2.0, datacontract-cli, dlt, Dataform, Terraform, NiceGUI and GitHub Actions.
+
+The central rule is that the reviewed ODCS contract is the agreement, while dlt's schema contract controls how an individual load responds to physical change. One must never silently regenerate the other.
+
+## Current status
+
+This repository contains the initial working foundation:
+
+- A Typer CLI and NiceGUI entry point sharing the same application services.
+- ODCS source and consumer-product contracts.
+- A local PostgreSQL fixture with selected and excluded tables.
+- Three-way schema-drift models and controlled, strict and availability policies.
+- A dlt PostgreSQL-to-BigQuery pipeline definition.
+- A minimal Dataform Raw Vault and information mart.
+- Terraform for foundational GCP resources and GitHub Actions for automation.
+
+Local unit tests and static checks can run without GCP. Real BigQuery loads, Dataform executions and Terraform applies require a configured GCP project. They are not claimed to be verified until the GCP end-to-end workflow has passed.
+
+## Architecture
+
+```text
+PostgreSQL -> source contract tests -> dlt -> BigQuery retail_raw
+                                                   |
+                                                   v
+                                      Dataform staging and Raw Vault
+                                                   |
+                                                   v
+                                      information_marts.customer_orders
+                                                   |
+                                                   v
+                                         consumer ODCS verification
+```
+
+The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer and operator interface, not a runtime dependency of ingestion or CI.
+
+## Repository guide
+
+| Path | Purpose |
+| --- | --- |
+| `contracts/` | Reviewed ODCS contracts and immutable release snapshots |
+| `config/` | Environment, pipeline and drift-policy configuration |
+| `src/odcs_control/` | CLI, application services, domain logic and adapters |
+| `dataform/` | Dataform declarations, Data Vault models and assertions |
+| `terraform/` | GCP bootstrap, reusable modules and environments |
+| `fixtures/` | Synthetic PostgreSQL schema and data |
+| `scenarios/` | Reversible schema, quality and freshness demonstrations |
+| `tests/` | Unit, integration, GCP end-to-end and UI tests |
+| `.github/workflows/` | Pull-request, deployment and scheduled-alignment automation |
+
+## Local setup
+
+Prerequisites: Python 3.11, uv, Docker and Node.js. A devcontainer is provided for browser-based development.
+
+```bash
+make setup
+cp .env.example .env
+make source-up
+uv run odcs-control doctor
+uv run odcs-control config validate
+uv run odcs-control drift scan retail_postgres
+uv run odcs-control contracts lint
+```
+
+Run checks:
+
+```bash
+make check
+make test
+```
+
+Start the read-only NiceGUI dashboard:
+
+```bash
+make ui
+```
+
+## Core commands
+
+```bash
+# Inspect configuration and contracts
+odcs-control doctor
+odcs-control config validate
+odcs-control contracts lint
+odcs-control contracts test --contract retail_source --server postgres
+odcs-control contracts changelog --contract retail_source --against origin/main
+odcs-control contracts breaking --contract retail_source --against origin/main
+
+# Read-only drift inspection
+odcs-control drift scan retail_postgres
+odcs-control drift explain RUN_ID
+
+# Individual pipeline stages
+odcs-control ingest run retail_postgres --policy controlled
+odcs-control transform compile
+odcs-control transform run
+
+# Read-only verification
+odcs-control verify source retail_postgres
+odcs-control verify raw retail_postgres
+odcs-control verify products
+odcs-control verify all
+
+# Full coordinated pipeline
+odcs-control pipeline run retail_postgres --policy controlled
+
+# Demonstrations
+odcs-control scenarios list
+odcs-control scenarios apply additive-attribute
+odcs-control scenarios revert additive-attribute
+odcs-control scenarios run additive-attribute --policy controlled
+odcs-control scenarios reset
+
+# Run evidence and UI
+odcs-control runs list
+odcs-control runs show RUN_ID
+odcs-control ui serve --port 8080
+```
+
+Use `uv run` before these commands during development, or install the project into your environment. Global options come before the command group:
+
+```bash
+odcs-control --env dev --format json drift scan retail_postgres
+```
+
+## Drift profiles
+
+- `controlled`: additive columns may evolve in raw landing, while tables and data-type changes freeze.
+- `strict`: tables, columns and data-type changes freeze.
+- `availability`: uncontracted values are discarded, while table and data-type changes freeze.
+
+A dropped contracted field is detected by source metadata inspection. A business-key change always requires architectural review, regardless of the dlt policy.
+
+## GCP deployment
+
+Terraform bootstrap creates the remote-state and GitHub identity foundations. Environment deployments create BigQuery datasets, artefact storage, service accounts and a Dataform repository. Cloud Run execution, hosted NiceGUI and Cloud SQL are later roadmap phases.
+
+```bash
+make infra-bootstrap
+make infra-init ENV=dev
+make infra-plan ENV=dev
+make infra-apply ENV=dev
+make infra-destroy ENV=dev
+```
+
+Do not run the destructive commands against a shared project without reviewing the plan. GitHub deployment and scheduled workflows remain disabled until `GCP_DEPLOY_ENABLED` is explicitly set to `true` and the required workload-identity settings are configured.
+
+## Governance
+
+- `scan`, `verify`, `lint`, `changelog` and `breaking` are read-only.
+- `ingest run`, `transform run` and `pipeline run` may change data-platform state.
+- Terraform alone owns GCP infrastructure.
+- Dataform declares dlt raw tables but does not own their physical ingestion schema.
+- Approved ODCS contracts change through pull requests, not through inference from a successful load.
+
+See `docs/` for the operating model and `docs/adr/` for significant decisions.
+
+## Licence
+
+MIT

@@ -1,0 +1,12 @@
+name: controlled
+description: Allow additive raw-landing evolution while containing type changes.
+dlt_schema_contract:
+  tables: freeze
+  columns: evolve
+  data_type: freeze
+drift:
+  added_columns: review
+  removed_columns: block
+  changed_types: block
+  changed_nullability: block
+  business_key_changes: block

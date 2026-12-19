@@ -18,6 +18,9 @@ def run(pipeline_settings: PipelineSettings, policy: PolicySettings) -> Any:
         credentials=source_connection_url(pipeline_settings),
         schema=pipeline_settings.source.source_schema,
     ).with_resources(*pipeline_settings.source.tables)
+    for table in pipeline_settings.source.tables:
+        # Raw landing is append-only; destructive merge or replace is never allowed.
+        source.resources[table].apply_hints(write_disposition="append")
     destination_pipeline = dlt.pipeline(
         pipeline_name="retail_postgres_to_bigquery",
         destination="bigquery",

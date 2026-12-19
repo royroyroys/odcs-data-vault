@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (never committed) and set your own project.
+project_id = "your-gcp-project"
+
+# Defaults are intentionally sandbox friendly; override only if needed.
+# region       = "australia-southeast1"
+# sandbox_mode = true
+# labels       = { owner = "you" }
+
+# Opt-in features (paid or credential-requiring) stay off by default.
+# enable_hosted_dataform = false
+# enable_cloud_workflows = false
+# enable_postgres_cdc    = false

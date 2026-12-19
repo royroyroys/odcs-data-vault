@@ -1,0 +1,10 @@
+config {
+  type: "assertion",
+  schema: "raw_vault",
+  name: "hub_order_unique"
+}
+
+SELECT order_hk
+FROM ${ref("hub_order")}
+GROUP BY order_hk
+HAVING COUNT(*) > 1

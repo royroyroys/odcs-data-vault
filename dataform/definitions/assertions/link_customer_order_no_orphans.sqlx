@@ -1,0 +1,17 @@
+config {
+  type: "assertion",
+  schema: "raw_vault",
+  name: "link_customer_order_no_orphans"
+}
+
+SELECT link.customer_order_hk, 'missing customer hub key' AS reason
+FROM ${ref("link_customer_order")} AS link
+LEFT JOIN ${ref("hub_customer")} AS hub
+  ON link.customer_hk = hub.customer_hk
+WHERE hub.customer_hk IS NULL
+UNION ALL
+SELECT link.customer_order_hk, 'missing order hub key' AS reason
+FROM ${ref("link_customer_order")} AS link
+LEFT JOIN ${ref("hub_order")} AS hub
+  ON link.order_hk = hub.order_hk
+WHERE hub.order_hk IS NULL

@@ -1,0 +1,11 @@
+{
+  "name": "odcs-data-vault-dataform",
+  "private": true,
+  "scripts": {
+    "compile": "dataform compile",
+    "run": "dataform run"
+  },
+  "devDependencies": {
+    "@dataform/core": "^3.0.0"
+  }
+}

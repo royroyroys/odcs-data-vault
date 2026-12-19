@@ -1,0 +1,13 @@
+config {
+  type: "view",
+  schema: "raw_vault",
+  name: "stg_customers"
+}
+
+SELECT
+  TO_HEX(MD5(CAST(customer_id AS STRING))) AS customer_hk,
+  customer_id,
+  email,
+  updated_at,
+  'retail_postgres' AS record_source
+FROM ${ref("customers")}

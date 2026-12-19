@@ -1,0 +1,10 @@
+config {
+  type: "assertion",
+  schema: "raw_vault",
+  name: "hub_customer_unique"
+}
+
+SELECT customer_hk
+FROM ${ref("hub_customer")}
+GROUP BY customer_hk
+HAVING COUNT(*) > 1

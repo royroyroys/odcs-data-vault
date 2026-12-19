@@ -1,0 +1,5 @@
+defaultProject: your-gcp-project
+defaultLocation: US
+defaultDataset: raw_vault
+defaultAssertionDataset: raw_vault
+dataformCoreVersion: 3.0.0

@@ -93,9 +93,19 @@ def _config_show(args: argparse.Namespace) -> int:
 def _contracts(args: argparse.Namespace) -> int:
     from odcs_control.application.check_contracts import (
         compare_contract,
+        export_contracts_html,
         lint_contracts,
         test_contract,
     )
+
+    if args.action == "export-html":
+        results = export_contracts_html()
+        for result in results:
+            _emit_result(args, result)
+        failed = any(not result.succeeded for result in results)
+        if not failed:
+            print("HTML catalog written to .artifacts/contract-catalog/")
+        return 4 if failed else 0
 
     if args.action == "compile":
         from odcs_control.application.compile_contracts import compile_showcase
@@ -107,7 +117,7 @@ def _contracts(args: argparse.Namespace) -> int:
     if args.action == "lint":
         results = lint_contracts(args.contract)
     elif args.action == "test":
-        results = [test_contract(args.contract, args.server)]
+        results = [test_contract(args.contract, args.server, args.checks)]
     else:
         results = [compare_contract(args.contract, args.against, args.action == "breaking")]
     return _finish_results(args, results)
@@ -289,11 +299,16 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--contract")
     command = _command(group, "compile", _contracts, "Compile showcase contracts")
     command.add_argument("--check", action="store_true", help="Fail if outputs are stale")
+    _command(group, "export-html", _contracts, "Export contracts as a static HTML catalog")
     for action in ("test", "changelog", "breaking"):
         command = _command(group, action, _contracts, f"Run contract {action}")
         command.add_argument("--contract", required=True)
         if action == "test":
             command.add_argument("--server", required=True)
+            command.add_argument(
+                "--checks",
+                help="Check categories, e.g. properties for fast schema-only PR checks",
+            )
         else:
             command.add_argument("--against", required=True)
 

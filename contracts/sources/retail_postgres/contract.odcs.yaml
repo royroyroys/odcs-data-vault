@@ -5,7 +5,9 @@ name: retail_source
 version: 1.0.0
 status: active
 domain: retail
-description: Selected retail source tables approved for raw BigQuery ingestion.
+description:
+  purpose: Selected retail source tables approved for raw BigQuery ingestion.
+  usage: Use for controlled raw ingestion and Dataform staging, not as a consumer mart.
 tags:
   - showcase
   - postgres

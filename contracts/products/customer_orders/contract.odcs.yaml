@@ -5,8 +5,9 @@ name: customer_orders
 version: 1.0.0
 status: active
 domain: retail
-dataProduct: customer_orders
-description: Current customer order information for retail analytics.
+description:
+  purpose: Current customer order information for retail analytics.
+  usage: Use as the consumer-facing information mart produced by Dataform.
 tags:
   - showcase
   - dataform

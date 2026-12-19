@@ -1,0 +1,30 @@
+name: Contract change
+description: Propose a reviewed ODCS or consumer guarantee change
+title: "[Contract]: "
+body:
+  - type: dropdown
+    id: contract
+    attributes:
+      label: Contract
+      options:
+        - retail_source
+        - customer_orders
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation and consumer impact
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility assessment
+      description: Include changelog and breaking-change results.
+    validations:
+      required: true
+  - type: textarea
+    id: migration
+    attributes:
+      label: Dataform, Data Vault, migration and backfill work

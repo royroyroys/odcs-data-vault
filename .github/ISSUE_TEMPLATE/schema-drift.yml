@@ -1,0 +1,35 @@
+name: Schema drift
+description: Report observed source or destination drift
+title: "[Drift]: "
+body:
+  - type: input
+    id: run_id
+    attributes:
+      label: Drift run ID
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed change
+    validations:
+      required: true
+  - type: dropdown
+    id: policy
+    attributes:
+      label: Applied policy
+      options:
+        - controlled
+        - strict
+        - availability
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Contract, Data Vault and consumer impact
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence links
+      description: Link the JSON, Markdown and CI artefacts, not credentials.

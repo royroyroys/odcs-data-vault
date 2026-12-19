@@ -4,7 +4,7 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "BigQuery and bucket location; matches the contract's GCP_LOCATION default"
+  description = "BigQuery location; matches the contract's GCP_LOCATION default"
   type        = string
   default     = "US"
 }
@@ -26,10 +26,7 @@ variable "services" {
   type        = list(string)
   default = [
     "bigquery.googleapis.com",
-    "cloudresourcemanager.googleapis.com",
-    "datacatalog.googleapis.com",
-    "dataform.googleapis.com",
-    "storage.googleapis.com",
+    "serviceusage.googleapis.com",
   ]
 }
 
@@ -37,24 +34,6 @@ variable "sandbox_mode" {
   description = "When true, tofu destroy removes all contents and nothing is deletion protected"
   type        = bool
   default     = true
-}
-
-variable "enable_hosted_dataform" {
-  description = "Opt in to a hosted Dataform repository (not required for local CLI runs)"
-  type        = bool
-  default     = false
-}
-
-variable "enable_cloud_workflows" {
-  description = "Opt in to a minimal Cloud Workflows orchestration example"
-  type        = bool
-  default     = false
-}
-
-variable "enable_postgres_cdc" {
-  description = "Opt in to the Datastream API for Postgres CDC (connection profiles need credentials and are not created)"
-  type        = bool
-  default     = false
 }
 
 variable "landing_dataset" {

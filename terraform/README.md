@@ -16,9 +16,9 @@ The environment roots create project services, service accounts, BigQuery datase
 
 ## Quickstart
 
-The quickstart uses local state by default, with `backend.hcl.example` showing the remote option. It uses application-default credentials rather than service-account keys and enables required APIs through `enable_apis`.
+The quickstart uses local state by default, with `backend.hcl.example` showing the remote option. It uses application-default credentials rather than service-account keys and enables only the Service Usage and BigQuery APIs through `enable_apis`.
 
-`sandbox_mode` defaults to true so `tofu destroy` can remove table contents and the artefact bucket. Hosted Dataform, Cloud Workflows and PostgreSQL CDC are opt-in. A `random_id` suffix makes the artefact bucket name globally unique.
+It creates only the BigQuery datasets and tables used by the demo. `sandbox_mode` defaults to true so `tofu destroy` can remove their contents.
 
 `uv run odcs-control contracts compile` writes the gitignored `generated_contracts.auto.tfvars.json`, which feeds `modules/contract_landing`. The committed Dataform metadata is the other compiler output.
 

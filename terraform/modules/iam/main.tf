@@ -1,9 +1,9 @@
 locals {
   identities = toset(["ingest", "dataform", "verify"])
   roles = {
-    ingest = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
+    ingest   = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
     dataform = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
-    verify = toset(["roles/bigquery.dataViewer", "roles/bigquery.jobUser"])
+    verify   = toset(["roles/bigquery.dataViewer", "roles/bigquery.jobUser"])
   }
   bindings = distinct(flatten([
     for identity in local.identities : [

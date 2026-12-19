@@ -63,8 +63,8 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "google.subject"             = "assertion.sub"
     "attribute.actor"            = "assertion.actor"
     "attribute.repository"       = "assertion.repository"
-    "attribute.repository_owner"  = "assertion.repository_owner"
-    "attribute.ref"               = "assertion.ref"
+    "attribute.repository_owner" = "assertion.repository_owner"
+    "attribute.ref"              = "assertion.ref"
   }
 
   attribute_condition = "assertion.repository == '${var.github_repository}'"
@@ -77,8 +77,5 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 resource "google_service_account_iam_member" "github_deploy_wif" {
   service_account_id = google_service_account.github_deploy.name
   role               = "roles/iam.workloadIdentityUser"
-  member = (
-    "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/"
-    "attribute.repository/${var.github_repository}"
-  )
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repository}"
 }

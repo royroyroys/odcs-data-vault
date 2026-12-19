@@ -1,6 +1,7 @@
 ENV ?= local
 POLICY ?= controlled
 UV_RUN ?= uv run
+DATAFORM ?= $(CURDIR)/node_modules/.bin/dataform
 
 .PHONY: help setup source-up source-down source-reset check test test-integration test-e2e performance demo ui \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
@@ -10,8 +11,8 @@ help: ## Show available targets
 
 setup: ## Install Python, contract and Dataform development tools
 	uv sync --all-extras
-	uv tool install --force --python 3.14 "datacontract-cli[bigquery,postgres]>=1.3.0,<2"
-	npm install --global @dataform/cli@3.2.1
+	uv tool install --force --python 3.14 --constraints tooling/requirements.txt "datacontract-cli[bigquery,postgres]"
+	npm install --no-package-lock
 
 source-up: ## Start the synthetic PostgreSQL source
 	docker compose up -d --wait postgres
@@ -28,7 +29,7 @@ check: ## Run static checks and read-only configuration checks
 	uv run ty check
 	uv run odcs-control config validate
 	uv run odcs-control contracts lint
-	cd dataform && dataform compile
+	cd dataform && $(DATAFORM) compile
 	terraform -chdir=terraform/environments/dev fmt -check -recursive
 
 test: ## Run unit tests

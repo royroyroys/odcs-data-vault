@@ -19,11 +19,14 @@ class DataformAdapter:
 
     def _run(self, action: str) -> CommandResult:
         dataform = shutil.which("dataform")
+        local_dataform = self.project_dir.parent / "node_modules" / ".bin" / "dataform"
+        if not dataform and local_dataform.is_file():
+            dataform = str(local_dataform)
         if not dataform:
             return CommandResult(
                 ("dataform", action),
                 127,
-                "Install the Dataform CLI with `npm install -g @dataform/cli@3.2.1`",
+                "Dataform CLI not found. Run `make setup` to install repository tooling.",
             )
         command = (dataform, action)
         completed = subprocess.run(

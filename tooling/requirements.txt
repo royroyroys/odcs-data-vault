@@ -1,0 +1,1 @@
+datacontract-cli[bigquery,postgres]==1.3.0

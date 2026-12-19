@@ -8,7 +8,7 @@ Follow the [sandbox quickstart](../README.md#2-disposable-gcp-sandbox) for the c
 
 The quickstart defaults to local OpenTofu state, application-default credentials and `sandbox_mode = true`. It creates only the BigQuery landing, staging and vault resources used by the demo, all removable during cleanup.
 
-Keep `GCP_PROJECT` and the quickstart `project_id` aligned. `GCP_LOCATION` defaults to `US` and must match the quickstart region. The showcase contract also accepts `DATASET_PREFIX` and `ENV` overrides.
+`make up` and `make down` pass `GCP_PROJECT` to OpenTofu as `project_id`. `GCP_LOCATION` defaults to `US` and must match the quickstart region. The showcase contract also accepts `DATASET_PREFIX` and `ENV` overrides. Copy `terraform.tfvars.example` only for optional, non-secret overrides.
 
 The sandbox runner writes `dataform/.df-credentials.json`, which is gitignored, and updates `dataform/workflow_settings.yaml` with the selected project and location. It then runs fully qualified generated sandbox actions only. Restore the tracked settings placeholder after the demo if needed:
 

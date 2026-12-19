@@ -3,7 +3,12 @@ from __future__ import annotations
 from typing import Any
 
 from odcs_control.application.inspect_run import list_runs
-from odcs_control.settings import contract_locations, load_environment, validate_repository
+from odcs_control.settings import (
+    contract_locations,
+    find_repo_root,
+    load_environment,
+    validate_repository,
+)
 
 
 def serve_dashboard(environment_name: str, host: str, port: int) -> None:
@@ -14,7 +19,8 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
 
     environment = load_environment(environment_name)
     repository = validate_repository()
-    contracts = contract_locations()
+    root = find_repo_root()
+    contracts = contract_locations(root)
 
     @ui.page("/")
     def overview() -> None:
@@ -46,7 +52,7 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
                     },
                 ],
                 rows=[
-                    {"name": name, "path": str(location.path)}
+                    {"name": name, "path": location.path.relative_to(root).as_posix()}
                     for name, location in contracts.items()
                 ],
             ).classes("w-full")

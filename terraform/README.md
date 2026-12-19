@@ -24,4 +24,4 @@ It creates only the BigQuery datasets and tables used by the demo. `sandbox_mode
 
 Landing tables use `lifecycle { ignore_changes = [schema] }`. OpenTofu creates the initial tables, then dlt owns physical schema evolution, including `_dlt_load_id` and `_dlt_id`. This prevents later OpenTofu runs from trying to revert dlt-managed columns.
 
-Set project-specific values in an uncommitted tfvars file. Never commit credentials, real `terraform.tfvars` files or organisational details. See [GCP deployment](../docs/gcp-deployment.md) for execution and hardening.
+Set `GCP_PROJECT` before `make up` or `make down`; the Make targets pass it as `project_id`. Use an uncommitted tfvars file only for optional overrides. Never commit credentials, real `terraform.tfvars` files or organisational details. See [GCP deployment](../docs/gcp-deployment.md) for execution and hardening.

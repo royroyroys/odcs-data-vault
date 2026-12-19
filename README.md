@@ -9,24 +9,31 @@ The reviewed ODCS contract defines the agreement. dlt's schema contract controls
 ```mermaid
 flowchart LR
     subgraph control["Control plane"]
-        contracts["Reviewed ODCS contracts"]
-        cli["odcs-control<br/>lint, compile, drift, verify"]
+        contracts["Reviewed ODCS 3.2.0 contracts"]
+        cli["odcs-control<br/>lint · compile · drift · verify"]
         tofu["OpenTofu<br/>datasets, tables, identities"]
-        contracts --> cli --> tofu
+        contracts --> cli
+        cli -->|"tfvars"| tofu
     end
 
     subgraph data["Data plane"]
         source["PostgreSQL fixture<br/>or JSON payloads"]
         dlt["dlt<br/>append-only landing"]
         landing["BigQuery landing"]
-        df["Dataform<br/>Data Vault and mart"]
-        verify["datacontract-cli<br/>contract verification"]
-        source --> dlt --> landing --> df --> verify
+        raw_gate{"Contract gate<br/>datacontract-cli"}
+        halt["Halt before<br/>Dataform"]
+        df["Dataform<br/>Data Vault & mart"]
+        prod_verify["Consumer contract<br/>verification"]
+
+        source --> dlt --> landing --> raw_gate
+        raw_gate -->|"pass"| df --> prod_verify
+        raw_gate -->|"fail"| halt
     end
 
-    contracts -. "compiled metadata and tfvars" .-> tofu
-    contracts -. "gate before transformation" .-> verify
     tofu -. "creates" .-> landing
+    cli -. "contracts.json" .-> df
+    contracts -. "enforces" .-> raw_gate
+    contracts -. "enforces" .-> prod_verify
 ```
 
 The CLI coordinates these steps. NiceGUI is an optional interface to the same application services and run evidence, not an ingestion or CI dependency.
@@ -50,6 +57,8 @@ The scenarios are reversible and include additive columns, incompatible types, r
 
 `make check` runs the credential-free checks: Ruff, ty, unit tests, contract lint, compiled-artefact freshness, Dataform compilation and OpenTofu validation. See [local development](docs/local-development.md) and the [demo guide](docs/demo-guide.md).
 
+![The NiceGUI dashboard showing registered contracts and recent local runs](docs/assets/dashboard.svg)
+
 ## 2. Disposable GCP sandbox
 
 **Verification status:** the offline checks pass, but the complete live GCP path has not yet been proven. The first recorded `make up`, green/red demo and cleanup run is still required.
@@ -58,15 +67,15 @@ Use a project where you can create and destroy resources. Authenticate with `gcl
 
 ```bash
 export GCP_PROJECT=your-gcp-project
-cp terraform/examples/quickstart/terraform.tfvars.example terraform/examples/quickstart/terraform.tfvars
-# Set project_id in terraform.tfvars to the same project.
 make up         # Compile contracts, then initialise and apply the quickstart.
 make demo-pass  # Append valid samples, pass the contract gate and build the vault.
 make demo-fail  # Append invalid samples; the gate stops before Dataform.
 make down       # Destroy resources created by the quickstart.
 ```
 
-The sandbox runner writes an ADC-based Dataform credential file to a gitignored path, updates the local project settings and runs only the generated sandbox actions. `GCP_LOCATION`, `DATASET_PREFIX` and `ENV` override their documented defaults.
+The quickstart creates only BigQuery resources. Its small synthetic runs are designed to fit within [BigQuery's monthly free usage allowances](https://cloud.google.com/bigquery/pricing#free-usage-tier), but these are not a spending cap, so set a budget alert first.
+
+The sandbox runner writes an ADC-based Dataform credential file to a gitignored path, updates the local project settings and runs only the generated sandbox actions. `GCP_LOCATION`, `DATASET_PREFIX` and `ENV` override their documented defaults. Copy `terraform.tfvars.example` only for optional infrastructure overrides.
 
 Landing is append-only and the vault is incremental. Re-run `demo-pass`, or change a field in `sample_data/green/customers.json` first, to inspect satellite history.
 

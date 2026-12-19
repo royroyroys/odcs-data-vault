@@ -1,5 +1,3 @@
-# Copy to terraform.tfvars (never committed) and set your own project.
-project_id = "your-gcp-project"
-
-# Sandbox defaults permit complete destruction of the demo resources.
+# Optional overrides only. Copy to terraform.tfvars if needed.
+# make up and make down supply project_id from GCP_PROJECT.
 # sandbox_mode = true

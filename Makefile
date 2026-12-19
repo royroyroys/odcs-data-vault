@@ -52,11 +52,11 @@ ui: ## Start NiceGUI against the selected environment
 
 up: ## Compile contracts and create the sandbox GCP environment (uses your ADC)
 	uv run odcs-control contracts compile
-	$(TOFU) -chdir=terraform/examples/quickstart init
-	$(TOFU) -chdir=terraform/examples/quickstart apply
+	TF_VAR_project_id="$(GCP_PROJECT)" $(TOFU) -chdir=terraform/examples/quickstart init
+	TF_VAR_project_id="$(GCP_PROJECT)" $(TOFU) -chdir=terraform/examples/quickstart apply
 
 down: ## Destroy the sandbox GCP environment
-	$(TOFU) -chdir=terraform/examples/quickstart destroy
+	TF_VAR_project_id="$(GCP_PROJECT)" $(TOFU) -chdir=terraform/examples/quickstart destroy
 
 docs-export: ## Export all contracts as a static HTML catalog under .artifacts/
 	$(UV_RUN) odcs-control contracts export-html

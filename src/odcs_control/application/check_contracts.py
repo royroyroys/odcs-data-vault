@@ -3,14 +3,31 @@ from __future__ import annotations
 from pathlib import Path
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
-from odcs_control.settings import contract_locations, find_repo_root
+from odcs_control.domain.ingestion import ContractSemanticError, parse_odcs_contract
+from odcs_control.settings import ContractLocation, contract_locations, find_repo_root
 
 
-def lint_contracts(contract_name: str | None = None) -> list[CommandResult]:
-    locations = contract_locations()
+def lint_contracts(
+    contract_name: str | None = None, root: Path | None = None
+) -> list[CommandResult]:
+    root = root or find_repo_root()
+    locations = contract_locations(root)
     selected = [locations[contract_name]] if contract_name else list(locations.values())
     adapter = DataContractAdapter()
-    return [adapter.lint(contract) for contract in selected]
+    return [_lint(contract, adapter, root) for contract in selected]
+
+
+def _lint(contract: ContractLocation, adapter: DataContractAdapter, root: Path) -> CommandResult:
+    """Run datacontract-cli schema lint and strict reserved-namespace semantics together."""
+    result = adapter.lint(contract)
+    try:
+        parse_odcs_contract(contract.path, root)
+    except ContractSemanticError as exc:
+        output = "\n\n".join(
+            part for part in (f"Semantic validation failed:\n{exc}", result.output) if part
+        )
+        return CommandResult(result.command, result.returncode or 4, output)
+    return result
 
 
 def test_contract(contract_name: str, server: str, checks: str | None = None) -> CommandResult:

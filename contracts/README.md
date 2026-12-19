@@ -10,4 +10,6 @@ Three contracts are registered:
 
 The first two form the curated pipeline's producer and consumer boundaries. Internal hubs, links and satellites use Dataform assertions; add internal ODCS contracts only when those objects become separately consumed products.
 
-See [contract governance](../docs/contract-governance.md) for changes, compatibility checks and HTML publication.
+Source and showcase schema objects declare append-only ingestion and their central drift policy in `ingestion.*` custom properties. The showcase uses `dv.*` for Data Vault mappings. These remain standard ODCS properties and are validated without rejecting unrelated extension namespaces.
+
+See [contract governance](../docs/contract-governance.md) for the projection contract, changes, compatibility checks and HTML publication.

@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 3fcf7cd7-1a11-404e-9425-aa3414087c19
 name: sandbox_retail
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: sandbox
 description:
@@ -33,11 +33,15 @@ schema:
       constraints:
         - constraint: Never load real customer data into the sandbox dataset.
     customProperties:
-      - property: dvHub
+      - property: ingestion.writeDisposition
+        value: append
+      - property: ingestion.driftPolicy
+        value: controlled
+      - property: dv.hub
         value: hub_customer
-      - property: dvSatellite
+      - property: dv.satellite
         value: sat_customer_details
-      - property: dvRecordSource
+      - property: dv.recordSource
         value: sandbox_landing
     quality:
       - metric: rowCount
@@ -48,6 +52,9 @@ schema:
         required: true
         primaryKey: true
         description: Stable customer business key.
+        customProperties:
+          - property: ingestion.driftOverride
+            value: freeze
         quality:
           - metric: nullValues
             mustBe: 0
@@ -102,13 +109,17 @@ schema:
       constraints:
         - constraint: A negative order_total is a contract breach and must halt the pipeline.
     customProperties:
-      - property: dvHub
+      - property: ingestion.writeDisposition
+        value: append
+      - property: ingestion.driftPolicy
+        value: controlled
+      - property: dv.hub
         value: hub_order
-      - property: dvSatellite
+      - property: dv.satellite
         value: sat_order_details
-      - property: dvLink
+      - property: dv.link
         value: link_customer_order
-      - property: dvRecordSource
+      - property: dv.recordSource
         value: sandbox_landing
     quality:
       - metric: rowCount
@@ -122,6 +133,9 @@ schema:
         logicalType: integer
         required: true
         primaryKey: true
+        customProperties:
+          - property: ingestion.driftOverride
+            value: freeze
         quality:
           - metric: nullValues
             mustBe: 0

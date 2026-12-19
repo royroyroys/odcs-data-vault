@@ -73,7 +73,7 @@ def compile_showcase(
     paths = sorted(contracts_dir.glob(SHOWCASE_GLOB))
     if not paths:
         raise ValueError(f"No showcase contracts found under {contracts_dir / 'showcase'}")
-    contracts = [compile_contract(path, environ) for path in paths]
+    contracts = [compile_contract(path, environ, root) for path in paths]
 
     outputs = {
         root / TFVARS_PATH: _render(_tfvars_json(contracts)),

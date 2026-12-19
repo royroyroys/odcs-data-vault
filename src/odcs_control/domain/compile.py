@@ -7,7 +7,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+
+from odcs_control.domain.ingestion import parse_odcs_contract
 
 _INTERPOLATION = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 
@@ -95,51 +96,43 @@ class CompiledContract:
         }
 
 
-def _custom_property_map(properties: Any) -> dict[str, str]:
-    result: dict[str, str] = {}
-    for item in properties or []:
-        key = getattr(item, "property", None)
-        value = getattr(item, "value", None)
-        if key and value is not None:
-            result[str(key)] = str(value)
-    return result
-
-
-def compile_contract(path: Path, environ: Mapping[str, str] | None = None) -> CompiledContract:
-    """Parse an ODCS contract with the official v3.2.0 model and compile metadata."""
-    from open_data_contract_standard.model import OpenDataContractStandard
-
-    contract = OpenDataContractStandard.from_file(str(path))
+def compile_contract(
+    path: Path,
+    environ: Mapping[str, str] | None = None,
+    root: Path | None = None,
+) -> CompiledContract:
+    """Validate and compile a showcase ODCS contract into deterministic metadata."""
+    parsed = parse_odcs_contract(path, root, require_data_vault=True)
+    contract = parsed.document
     servers = [s for s in (contract.servers or []) if s.type == "bigquery"]
     if not servers:
         raise ValueError(f"Contract {path} has no BigQuery server to compile against")
     server = servers[0]
 
     tables: list[CompiledTable] = []
-    for obj in contract.schema_ or []:
-        custom = _custom_property_map(obj.customProperties)
+    for obj, semantics in zip(contract.schema_ or [], parsed.objects, strict=True):
+        data_vault = semantics.data_vault
+        assert data_vault is not None
         columns = tuple(
             CompiledColumn(
-                name=str(prop.physicalName or prop.name),
+                name=prop_semantics.name,
                 type=bigquery_type(str(prop.logicalType or "string")),
                 mode="REQUIRED" if prop.required else "NULLABLE",
                 description=str(prop.description or ""),
             )
-            for prop in obj.properties or []
+            for prop, prop_semantics in zip(obj.properties or [], semantics.properties, strict=True)
         )
-        business_keys = tuple(
-            str(prop.physicalName or prop.name) for prop in obj.properties or [] if prop.primaryKey
-        )
+        business_keys = tuple(prop.name for prop in semantics.properties if prop.primary_key)
         tables.append(
             CompiledTable(
-                name=str(obj.physicalName or obj.name),
+                name=semantics.name,
                 description=str(obj.description or ""),
                 business_keys=business_keys,
                 columns=columns,
-                record_source=custom.get("dvRecordSource", "unknown"),
-                dv_hub=custom.get("dvHub", ""),
-                dv_satellite=custom.get("dvSatellite", ""),
-                dv_link=custom.get("dvLink", ""),
+                record_source=str(data_vault.record_source),
+                dv_hub=str(data_vault.hub),
+                dv_satellite=str(data_vault.satellite),
+                dv_link=str(data_vault.link or ""),
             )
         )
 

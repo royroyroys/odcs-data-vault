@@ -12,7 +12,9 @@ import yaml
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
 from odcs_control.adapters.dataform_adapter import DataformAdapter
+from odcs_control.adapters.dlt_adapter import apply_resource_config, schema_from_resource_configs
 from odcs_control.domain.compile import compile_contract
+from odcs_control.domain.ingestion import project_dlt_resources
 from odcs_control.settings import ContractLocation, find_repo_root
 
 CREDENTIALS_PATH = "dataform/.df-credentials.json"
@@ -96,7 +98,12 @@ def read_payloads(payload_dir: Path) -> dict[str, list[dict[str, Any]]]:
     return payloads
 
 
-def _load_append_only(payloads: dict[str, list[dict[str, Any]]], dataset: str) -> list[str]:
+def _load_append_only(
+    payloads: dict[str, list[dict[str, Any]]],
+    dataset: str,
+    contract_path: Path,
+    root: Path,
+) -> list[str]:
     try:
         import dlt
     except ImportError as exc:
@@ -104,6 +111,11 @@ def _load_append_only(payloads: dict[str, list[dict[str, Any]]], dataset: str) -
             "Sandbox loading requires the pipeline extra: uv sync --extra pipeline"
         ) from exc
 
+    configs = {
+        config.name: config
+        for config in project_dlt_resources(contract_path, root, tuple(payloads))
+    }
+    schema = schema_from_resource_configs("odcs_sandbox", tuple(configs.values()))
     pipeline = dlt.pipeline(
         pipeline_name="odcs_sandbox",
         destination="bigquery",
@@ -112,7 +124,10 @@ def _load_append_only(payloads: dict[str, list[dict[str, Any]]], dataset: str) -
     )
     loaded: list[str] = []
     for table, rows in payloads.items():
-        pipeline.run(rows, table_name=table, write_disposition="append")
+        config = configs[table]
+        resource = dlt.resource(rows, name=config.name)
+        apply_resource_config(resource, config)
+        pipeline.run(resource, schema=schema)
         loaded.append(table)
     return loaded
 
@@ -132,13 +147,13 @@ def run_sandbox(payload_dir: str, root: Path | None = None) -> dict[str, Any]:
     if len(showcase) != 1:
         raise ValueError("The sandbox demo expects exactly one showcase contract")
     contract_path = showcase[0]
-    compiled = compile_contract(contract_path)
+    compiled = compile_contract(contract_path, root=root)
 
     unknown = sorted(set(payloads) - {table.name for table in compiled.tables})
     if unknown:
         raise ValueError(f"Payload tables missing from the showcase contract: {', '.join(unknown)}")
 
-    loaded = _load_append_only(payloads, compiled.dataset)
+    loaded = _load_append_only(payloads, compiled.dataset, contract_path, root)
     stages["load"] = {"dataset": compiled.dataset, "tables": loaded}
 
     contract = ContractLocation(

@@ -2,7 +2,7 @@
 
 A reference implementation of contract-governed delivery from PostgreSQL or JSON samples into a BigQuery Data Vault. It uses ODCS 3.2.0, datacontract-cli, dlt, Dataform, OpenTofu and NiceGUI.
 
-The reviewed ODCS contract defines the agreement. dlt's schema contract controls how a load responds to physical change. Neither silently regenerates the other.
+**Invariant:** the reviewed ODCS contract defines the agreement, `dlt` enforces runtime drift behavior, and neither silently regenerates the other.
 
 ## How the pieces fit
 
@@ -32,6 +32,7 @@ flowchart LR
 
     tofu -. "creates" .-> landing
     cli -. "contracts.json" .-> df
+    cli -. "one-way resource hints" .-> dlt
     contracts -. "enforces" .-> raw_gate
     contracts -. "enforces" .-> prod_verify
 ```
@@ -93,8 +94,8 @@ Use the [deployment guide](docs/gcp-deployment.md) for bootstrap and development
 
 - Enum values and labels, semantic types, synonyms and a deprecated field.
 - AI-facing context, service-level properties, metric quality checks and custom SQL.
-- Data Vault hub, satellite, link and record-source mappings, with ODCS primary keys.
-- Deterministic compilation into committed Dataform metadata and gitignored quickstart tfvars.
+- Namespaced ingestion and Data Vault mappings, with ODCS primary keys and frozen business-key types.
+- Deterministic projection into dlt runtime hints and compilation into Dataform metadata and quickstart tfvars.
 
 `make docs-export` renders all three registered contracts as static HTML. [Contract governance](docs/contract-governance.md) covers change review, compatibility checks and property-only versus full contract tests.
 
@@ -106,7 +107,7 @@ Use the [deployment guide](docs/gcp-deployment.md) for bootstrap and development
 | `strict` | Freezes additive and incompatible physical changes. |
 | `availability` | Discards uncontracted values; freezes tables and data types. |
 
-Source metadata inspection also detects dropped contracted fields. Business-key changes always require architectural review. See [drift policies](docs/drift-policies.md).
+Each ingestible ODCS schema object names its central policy through `ingestion.driftPolicy`. The curated pipeline's `--policy` option must confirm that reviewed choice; drift scenarios still use it to select the policy being evaluated. Source metadata inspection also detects dropped contracted fields, and business-key changes always require architectural review. See [drift policies](docs/drift-policies.md).
 
 OpenTofu owns infrastructure. Dataform owns transformations and explicit projections. Quickstart landing tables leave physical schema evolution to dlt through `ignore_changes = [schema]`. Read-only alignment never edits contracts or warehouse objects.
 

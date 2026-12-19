@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 81f0ca65-07ca-4c72-a7c1-5cf50da4a240
 name: retail_source
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: retail
 description:
@@ -28,6 +28,11 @@ schema:
     logicalType: object
     physicalType: table
     description: Customer records approved for ingestion.
+    customProperties:
+      - property: ingestion.writeDisposition
+        value: append
+      - property: ingestion.driftPolicy
+        value: controlled
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0
@@ -37,6 +42,9 @@ schema:
         required: true
         primaryKey: true
         description: Stable customer business key.
+        customProperties:
+          - property: ingestion.driftOverride
+            value: freeze
       - name: email
         logicalType: string
         required: true
@@ -53,6 +61,11 @@ schema:
     logicalType: object
     physicalType: table
     description: Order headers approved for ingestion.
+    customProperties:
+      - property: ingestion.writeDisposition
+        value: append
+      - property: ingestion.driftPolicy
+        value: controlled
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0
@@ -61,6 +74,9 @@ schema:
         logicalType: integer
         required: true
         primaryKey: true
+        customProperties:
+          - property: ingestion.driftOverride
+            value: freeze
       - name: customer_id
         logicalType: integer
         required: true

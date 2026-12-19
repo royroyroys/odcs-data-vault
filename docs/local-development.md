@@ -58,10 +58,7 @@ It opens pull requests for review and never merges or deploys them. Run `make ch
 make check             # Offline static checks, unit tests and compilation
 make test              # Unit tests only
 make test-integration  # Tests against the local PostgreSQL fixture
-make performance       # Local timing and memory evidence
 ```
-
-Performance results are written to `performance.json` in a new directory under `.artifacts/runs`. See [operations](operations.md) for the baseline and its limits.
 
 ## Demonstrations
 

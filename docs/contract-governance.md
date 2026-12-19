@@ -14,7 +14,7 @@ The first two are producer and consumer boundaries. The showcase is a standalone
 
 1. Run a drift scan or create a contract-change issue.
 2. Identify consumer and Data Vault impact.
-3. Update `contract.odcs.yaml`, its changelog and relevant models in the same pull request.
+3. Update `contract.odcs.yaml`, any curated-contract changelog and relevant models in the same pull request.
 4. Review compatibility against the base branch:
 
    ```bash
@@ -24,7 +24,6 @@ The first two are producer and consumer boundaries. The showcase is a standalone
 
 5. Run lint and applicable source, raw and product tests.
 6. Document migrations and backfills for Data Vault structural changes.
-7. Create immutable release snapshots only through the release process.
 
 Business-key changes always require architectural review because they can affect hubs, links and historical continuity.
 

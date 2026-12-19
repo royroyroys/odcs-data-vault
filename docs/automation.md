@@ -15,7 +15,7 @@ The supplied workflow installs the pinned Python, Node.js and OpenTofu tools, th
 - Dataform compilation.
 - OpenTofu formatting, backend-free initialisation and validation for every runnable root.
 
-Local PostgreSQL integration tests, reversible scenarios, NiceGUI page-response checks and performance measurements are separate checks, not steps currently implemented by that workflow. Performance evidence should be retained without a timing gate until representative CI baselines exist.
+Local PostgreSQL integration tests, reversible scenarios and NiceGUI page-response checks are separate checks, not steps currently implemented by that workflow.
 
 ## Dependency updates
 

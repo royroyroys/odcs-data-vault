@@ -1,5 +1,4 @@
-// Deterministic Data Vault 2.0 SQL generation from compiled ODCS metadata.
-// Consumed by definitions/generated/*.js; edit the contract, recompile, regenerate.
+// Data Vault SQL helpers for definitions/generated/sandbox.js.
 
 function hashKeyName(hub) {
   return hub.replace(/^hub_/, "hk_");

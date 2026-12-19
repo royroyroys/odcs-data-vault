@@ -39,8 +39,6 @@ schema:
         value: sat_customer_details
       - property: dvRecordSource
         value: sandbox_landing
-      - property: dvBusinessKeys
-        value: customer_id
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0
@@ -112,8 +110,6 @@ schema:
         value: link_customer_order
       - property: dvRecordSource
         value: sandbox_landing
-      - property: dvBusinessKeys
-        value: order_id
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0

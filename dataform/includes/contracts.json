@@ -2,15 +2,6 @@
   "contracts": [
     {
       "dataset": "odcs_demo",
-      "domain": "sandbox",
-      "environment": "sandbox",
-      "labels": {
-        "contract": "sandbox_retail",
-        "domain": "sandbox",
-        "managed_by": "odcs"
-      },
-      "location": "US",
-      "name": "sandbox_retail",
       "tables": [
         {
           "businessKeys": [
@@ -18,50 +9,29 @@
           ],
           "columns": [
             {
-              "name": "customer_id",
-              "type": "INT64"
+              "name": "customer_id"
             },
             {
-              "name": "email",
-              "type": "STRING"
+              "name": "email"
             },
             {
-              "name": "full_name",
-              "type": "STRING"
+              "name": "full_name"
             },
             {
-              "name": "loyalty_tier",
-              "type": "STRING"
+              "name": "loyalty_tier"
             },
             {
-              "name": "legacy_segment",
-              "type": "STRING"
+              "name": "legacy_segment"
             },
             {
-              "name": "created_at",
-              "type": "TIMESTAMP"
+              "name": "created_at"
             }
           ],
-          "description": "Synthetic customer records for the sandbox landing area.",
           "hub": "hub_customer",
           "link": "",
           "name": "customers",
           "recordSource": "sandbox_landing",
-          "satellite": "sat_customer_details",
-          "technicalColumns": [
-            {
-              "name": "_load_dts",
-              "type": "TIMESTAMP"
-            },
-            {
-              "name": "_record_source",
-              "type": "STRING"
-            },
-            {
-              "name": "_op_type",
-              "type": "STRING"
-            }
-          ]
+          "satellite": "sat_customer_details"
         },
         {
           "businessKeys": [
@@ -69,46 +39,26 @@
           ],
           "columns": [
             {
-              "name": "order_id",
-              "type": "INT64"
+              "name": "order_id"
             },
             {
-              "name": "customer_id",
-              "type": "INT64"
+              "name": "customer_id"
             },
             {
-              "name": "order_status",
-              "type": "STRING"
+              "name": "order_status"
             },
             {
-              "name": "order_total",
-              "type": "NUMERIC"
+              "name": "order_total"
             },
             {
-              "name": "updated_at",
-              "type": "TIMESTAMP"
+              "name": "updated_at"
             }
           ],
-          "description": "Synthetic order headers for the sandbox landing area.",
           "hub": "hub_order",
           "link": "link_customer_order",
           "name": "orders",
           "recordSource": "sandbox_landing",
-          "satellite": "sat_order_details",
-          "technicalColumns": [
-            {
-              "name": "_load_dts",
-              "type": "TIMESTAMP"
-            },
-            {
-              "name": "_record_source",
-              "type": "STRING"
-            },
-            {
-              "name": "_op_type",
-              "type": "STRING"
-            }
-          ]
+          "satellite": "sat_order_details"
         }
       ]
     }

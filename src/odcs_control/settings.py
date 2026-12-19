@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Literal, TypedDict
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -10,9 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 class ConfigurationError(RuntimeError):
     """Raised when repository configuration is missing or invalid."""
-
-
-SettingsT = TypeVar("SettingsT", bound="SettingsModel")
 
 
 class SettingsModel(BaseModel):
@@ -56,10 +53,19 @@ class PipelineSettings(SettingsModel):
     dataform: DataformSettings
 
 
+DltSchemaMode = Literal["evolve", "discard_value", "freeze", "discard_row"]
+
+
+class DltSchemaContract(TypedDict, total=False):
+    tables: DltSchemaMode | None
+    columns: DltSchemaMode | None
+    data_type: DltSchemaMode | None
+
+
 class PolicySettings(SettingsModel):
     name: str
     description: str
-    dlt_schema_contract: str | dict[str, str]
+    dlt_schema_contract: DltSchemaMode | DltSchemaContract
     drift: dict[str, str]
 
 
@@ -88,7 +94,9 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return content
 
 
-def _parse(model: type[SettingsT], content: dict[str, Any], path: Path) -> SettingsT:
+def _parse[SettingsT: "SettingsModel"](
+    model: type[SettingsT], content: dict[str, Any], path: Path
+) -> SettingsT:
     try:
         return model.model_validate(content)
     except ValidationError as exc:

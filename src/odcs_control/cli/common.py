@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import wraps
-from typing import Any, TypeVar
+from typing import Any, cast
 
 import typer
 
@@ -15,9 +15,6 @@ from odcs_control.adapters.datacontract_adapter import CommandResult
 class CliState:
     environment: str
     output_format: str
-
-
-T = TypeVar("T", bound=Callable[..., Any])
 
 
 def get_state(ctx: typer.Context) -> CliState:
@@ -46,7 +43,7 @@ def emit_result(ctx: typer.Context, result: CommandResult) -> None:
         typer.echo(result.output)
 
 
-def command_errors(function: T) -> T:
+def command_errors[T: Callable[..., Any]](function: T) -> T:
     @wraps(function)
     def wrapped(*args: Any, **kwargs: Any) -> Any:
         try:
@@ -59,4 +56,4 @@ def command_errors(function: T) -> T:
             typer.secho(f"Error: {message}", err=True, fg=typer.colors.RED)
             raise typer.Exit(code=1) from exc
 
-    return wrapped  # type: ignore[return-value]
+    return cast(T, wrapped)

@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=75"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
 
 [project]
 name = "odcs-data-vault"
 version = "0.1.0"
 description = "Contract-governed Data Vault showcase using ODCS, dlt, Dataform and BigQuery"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.15,<3.16"
 license = {text = "MIT"}
 dependencies = [
   "pydantic>=2.10,<3",
@@ -17,29 +17,35 @@ dependencies = [
 
 [project.optional-dependencies]
 pipeline = [
-  "dlt[bigquery]>=1.6,<2",
-  "psycopg[binary]>=3.1,<4",
-  "SQLAlchemy>=2,<3",
+  "dlt[bigquery]>=1.33,<2",
+  "psycopg[binary]>=3.3,<4",
+  "SQLAlchemy>=2.1,<3",
 ]
 contracts = [
-  "datacontract-cli[bigquery,postgres]",
+  "datacontract-cli[bigquery,postgres]>=1.3,<2",
 ]
 ui = [
-  "nicegui>=2,<4",
-]
-dev = [
-  "mypy>=1.13,<2",
-  "pytest>=8,<10",
-  "pytest-cov>=6,<8",
-  "ruff>=0.8,<1",
-  "types-PyYAML>=6,<7",
+  "nicegui>=3.19,<4",
 ]
 
 [project.scripts]
 odcs-control = "odcs_control.cli.main:app"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[dependency-groups]
+dev = [
+  "pytest>=9,<10",
+  "pytest-cov>=7,<8",
+  "ruff==0.17.8",
+  "ty==1.5.0",
+  "types-PyYAML>=6,<7",
+]
+
+[tool.uv]
+required-version = ">=0.13.13,<0.14"
+default-groups = ["dev"]
+
+[tool.uv.build-backend]
+module-name = "odcs_control"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -50,22 +56,11 @@ markers = [
 ]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py315"
 line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
-[tool.mypy]
-python_version = "3.11"
-strict = true
-packages = ["odcs_control"]
-mypy_path = "src"
-
-[[tool.mypy.overrides]]
-module = ["dlt", "dlt.*", "psycopg", "nicegui", "nicegui.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = ["odcs_control.ui.*"]
-disable_error_code = ["untyped-decorator"]
+[tool.ty.environment]
+python-version = "3.15"

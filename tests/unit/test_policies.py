@@ -11,7 +11,11 @@ def additive_column() -> DriftItem:
 
 @pytest.mark.parametrize(
     ("policy_name", "expected"),
-    [("controlled", DriftAction.REVIEW), ("strict", DriftAction.BLOCK), ("availability", DriftAction.DISCARD)],
+    [
+        ("controlled", DriftAction.REVIEW),
+        ("strict", DriftAction.BLOCK),
+        ("availability", DriftAction.DISCARD),
+    ],
 )
 def test_policy_maps_additive_drift(policy_name: str, expected: DriftAction) -> None:
     decisions = evaluate_drift([additive_column()], load_policy(policy_name))

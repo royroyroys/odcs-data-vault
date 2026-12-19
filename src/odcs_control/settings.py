@@ -110,7 +110,7 @@ def load_pipeline(name: str, root: Path | None = None) -> PipelineSettings:
         raise ConfigurationError(f"Pipeline name in {path} must be {name!r}")
     if not settings.source.tables:
         raise ConfigurationError(f"Pipeline {name!r} must select at least one source table")
-    if len(set(settings.source.tables)) != len(set(settings.source.tables)):
+    if len(set(settings.source.tables)) != len(settings.source.tables):
         raise ConfigurationError(f"Pipeline {name!r} contains duplicate source tables")
     return settings.model_copy(
         update={

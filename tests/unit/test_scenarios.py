@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import yaml
 
 from odcs_control.application.run_scenario import scenario_names

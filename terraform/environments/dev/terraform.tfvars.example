@@ -1,0 +1,4 @@
+project_id           = "your-gcp-project"
+region               = "australia-southeast1"
+name_suffix          = "dev"
+artifact_bucket_name = "your-globally-unique-artifact-bucket"

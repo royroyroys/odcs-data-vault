@@ -10,12 +10,13 @@ Dependabot is active. GitHub Actions workflows are not yet active in the reposit
 
 The supplied workflow installs the pinned Python, Node.js and OpenTofu tools, then runs:
 
-- Ruff lint and format checks, ty and unit tests.
-- ODCS lint and compiled-artefact freshness checks.
+- Python and npm installation, Ruff lint and format checks, ty and unit tests.
+- ODCS lint, compiled-artefact freshness and pull-request compatibility checks.
+- PostgreSQL integration scenarios, post-revert checks and source contract tests using a temporary service container.
 - Dataform compilation.
 - OpenTofu formatting, backend-free initialisation and validation for every runnable root.
 
-Local PostgreSQL integration tests, reversible scenarios and NiceGUI page-response checks are separate checks, not steps currently implemented by that workflow.
+NiceGUI browser checks and live GCP execution remain separate checks, not steps currently implemented by that workflow.
 
 ## Dependency updates
 

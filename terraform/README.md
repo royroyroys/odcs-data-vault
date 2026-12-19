@@ -8,6 +8,12 @@ The directory name, `.tf` files and `terraform` configuration blocks remain Terr
 
 `bootstrap/` creates a state bucket, GitHub workload identity foundations and a deployment identity. Review the deployment roles before using this in an organisational project.
 
+## Quickstart example
+
+`examples/quickstart/` is the generic sandbox root: plug in a GCP project ID and go. It defaults to local state (no backend block; `backend.hcl.example` shows the remote option), relies on local application-default credentials rather than service-account keys, enables required APIs via `var.enable_apis`, and defaults `var.sandbox_mode` to true so `tofu destroy` removes table contents and the artefact bucket cleanly. Paid or credential-requiring extras stay behind opt-in booleans (`enable_hosted_dataform`, `enable_cloud_workflows`, `enable_postgres_cdc`), and the artefact bucket gets a `random_id` suffix for global uniqueness.
+
+Landing datasets and tables come from the compiled contract: `uv run odcs-control contracts compile` writes `generated_contracts.auto.tfvars.json` (git-ignored) into the quickstart, feeding the reusable `modules/contract_landing` module.
+
 ## Environments
 
 - `dev` is a persistent demonstration environment.

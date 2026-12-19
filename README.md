@@ -48,6 +48,9 @@ The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer 
 | `scenarios/` | Reversible schema-drift demonstrations |
 | `tests/` | Unit, integration and GCP end-to-end tests |
 | `docs/automation.md` | Planned pull-request, deployment and scheduled-alignment automation |
+| `contracts/showcase/` | Portable v3.2.0 showcase contract for the generic sandbox |
+| `sample_data/` | Green (valid) and red (contract-breaching) demo payloads |
+| `terraform/examples/quickstart/` | Zero-friction sandbox root: local state, ADC, sandbox defaults |
 
 The `terraform/` path, `.tf` files and `terraform` configuration blocks remain Terraform-compatible because OpenTofu consumes the same HCL and state format. The committed provider lockfiles use the OpenTofu registry.
 
@@ -84,6 +87,28 @@ Start the read-only NiceGUI dashboard:
 ```bash
 make ui
 ```
+
+## Sandbox quickstart
+
+The quickest way to see the whole pattern is the generic GCP sandbox. Prerequisites:
+
+- A GCP project you can create and destroy resources in (near-zero cost; the sandbox uses BigQuery and one small bucket).
+- Application Default Credentials: `gcloud auth application-default login`.
+- `make setup` completed once.
+
+Three commands (plus teardown):
+
+```bash
+export GCP_PROJECT=your-gcp-project
+make up         # compile the showcase contract, then tofu init + apply the quickstart
+make demo-pass  # load sample_data/green, pass the contract gate, build the vault
+make demo-fail  # load sample_data/red: the contract gate halts before Dataform runs
+make down       # tofu destroy removes everything
+```
+
+The showcase contract (`contracts/showcase/sandbox_retail/`) is portable: its BigQuery server interpolates `${GCP_PROJECT}`, `${DATASET_PREFIX:-odcs_demo}`, `${GCP_LOCATION:-US}` and `${ENV:-sandbox}`, so anyone can clone, set a project ID and run. `odcs-control contracts compile` turns it into two deterministic artefacts: `generated_contracts.auto.tfvars.json` for the OpenTofu quickstart and `dataform/includes/contracts.json`, which the generated Dataform JavaScript uses to build staging views, SHA256 hash keys with collision codes, hashdiffs, incremental hubs, satellites and links, and uniqueness assertions.
+
+To add your own contract, copy the showcase directory, keep `apiVersion: v3.2.0`, adjust the schema and Data Vault `customProperties`, then run `uv run odcs-control contracts lint` and `uv run odcs-control contracts compile`.
 
 ## Core commands
 

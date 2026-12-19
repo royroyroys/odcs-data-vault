@@ -178,6 +178,10 @@ def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
         source, product = pipeline_contracts(load_pipeline(pipeline_name, root))
         locations[source.name] = source
         locations[product.name] = product
+    for path in sorted((root / "contracts" / "showcase").glob("*/contract.odcs.yaml")):
+        document = _read_yaml(path)
+        name = str(document.get("name") or path.parent.name)
+        locations[name] = ContractLocation(name=name, path=path, servers={"bigquery": "bigquery"})
     return locations
 
 

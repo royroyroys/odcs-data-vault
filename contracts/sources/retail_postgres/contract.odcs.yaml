@@ -15,14 +15,14 @@ tags:
 servers:
   - server: postgres
     type: postgres
-    host: localhost
+    host: ${POSTGRES_HOST:-localhost}
     port: 5432
-    database: retail_source
+    database: ${POSTGRES_DB:-retail_source}
     schema: retail
   - server: bigquery
     type: bigquery
-    project: your-gcp-project
-    dataset: retail_raw
+    project: ${GCP_PROJECT:-your-gcp-project}
+    dataset: ${BQ_RAW_DATASET:-retail_raw}
 schema:
   - name: customers
     logicalType: object

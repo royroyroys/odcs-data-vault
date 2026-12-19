@@ -12,7 +12,7 @@ SELECT
   order_status,
   order_total,
   record_source
-FROM ${ref("stg_orders")} AS staged
+FROM ${ref("raw_vault", "stg_orders")} AS staged
 ${when(incremental(), `WHERE NOT EXISTS (
   SELECT 1 FROM ${self()} AS existing
   WHERE existing.order_hk = staged.order_hk

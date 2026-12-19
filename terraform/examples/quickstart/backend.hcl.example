@@ -1,0 +1,5 @@
+# Optional remote state. The quickstart uses local state by default so a first
+# run works immediately; adopt remote state with:
+#   tofu init -backend-config=backend.hcl
+bucket = "your-state-bucket"
+prefix = "odcs-data-vault/quickstart"

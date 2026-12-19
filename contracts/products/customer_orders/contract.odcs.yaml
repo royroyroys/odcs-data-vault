@@ -15,8 +15,8 @@ tags:
 servers:
   - server: bigquery
     type: bigquery
-    project: your-gcp-project
-    dataset: information_marts
+    project: ${GCP_PROJECT:-your-gcp-project}
+    dataset: ${BQ_MARTS_DATASET:-information_marts}
 schema:
   - name: customer_orders
     logicalType: object

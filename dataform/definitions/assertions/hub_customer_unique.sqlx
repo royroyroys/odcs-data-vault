@@ -5,6 +5,6 @@ config {
 }
 
 SELECT customer_hk
-FROM ${ref("hub_customer")}
+FROM ${ref("raw_vault", "hub_customer")}
 GROUP BY customer_hk
 HAVING COUNT(*) > 1

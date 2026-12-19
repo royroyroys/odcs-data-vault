@@ -10,4 +10,4 @@ SELECT
   email,
   updated_at,
   'retail_postgres' AS record_source
-FROM ${ref("customers")}
+FROM ${ref("retail_raw", "customers")}

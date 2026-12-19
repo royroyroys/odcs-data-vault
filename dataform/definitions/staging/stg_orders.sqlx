@@ -13,4 +13,4 @@ SELECT
   order_total,
   updated_at,
   'retail_postgres' AS record_source
-FROM ${ref("orders")}
+FROM ${ref("retail_raw", "orders")}

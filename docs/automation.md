@@ -25,3 +25,7 @@ Create run-suffixed infrastructure, execute the happy path and scenarios, upload
 Run read-only drift scans and contract verification. Upload evidence and create drift issues without modifying contracts or warehouse objects.
 
 The workflow files must be added by a GitHub connection or user with the `workflow` permission before these checks can run in GitHub Actions.
+
+## Credential-free CI workflow
+
+`docs/ci/github-actions.yml` is a ready-to-copy workflow implementing the pull-request checks above: contract lint, compiled-artefact freshness, Ruff, ty, unit tests, Dataform compile, and OpenTofu fmt/init/validate across every root. It is fully credential-free: no secrets, no GCP authentication, no cloud state. Copy it to `.github/workflows/ci.yml` in a regular commit (an account with the `workflow` permission) to activate it.

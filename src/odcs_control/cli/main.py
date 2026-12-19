@@ -62,7 +62,9 @@ def _doctor(args: argparse.Namespace) -> int:
                 "repository": "ok",
                 "source_url": "configured" if source_url else "missing",
                 "gcp_project": (
-                    "configured" if os.environ.get("GCP_PROJECT_ID") else "not configured"
+                    "configured"
+                    if os.environ.get("GCP_PROJECT") or os.environ.get("GCP_PROJECT_ID")
+                    else "not configured"
                 ),
             },
             "executables": {
@@ -237,13 +239,6 @@ def _ui(args: argparse.Namespace) -> int:
     return 0
 
 
-def _performance(args: argparse.Namespace) -> int:
-    from odcs_control.application.measure_performance import measure_performance
-
-    _emit(args, measure_performance(args.environment, args.repeat))
-    return 0
-
-
 def _sandbox(args: argparse.Namespace) -> int:
     from odcs_control.application.run_sandbox import run_sandbox
 
@@ -288,7 +283,6 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
     _command(commands, "version", _version, "Show the control-plane version")
     _command(commands, "doctor", _doctor, "Check configuration, credentials and executables")
-    _command(commands, "config-validate", _config_validate, argparse.SUPPRESS)
 
     group = _group(commands, "config", "Inspect repository configuration")
     _command(group, "validate", _config_validate, "Validate repository configuration")
@@ -307,7 +301,7 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--server", required=True)
             command.add_argument(
                 "--checks",
-                help="Check categories, e.g. properties for fast schema-only PR checks",
+                help="Check categories, such as properties",
             )
         else:
             command.add_argument("--against", required=True)
@@ -360,9 +354,6 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--host", default="127.0.0.1")
     command.add_argument("--port", type=int, default=8080)
 
-    group = _group(commands, "performance", "Measure local control-plane performance")
-    command = _command(group, "run", _performance, "Run the local performance smoke test")
-    command.add_argument("--repeat", type=int, default=12, help="Timing repetitions per check")
     return parser
 
 

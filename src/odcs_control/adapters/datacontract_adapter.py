@@ -40,11 +40,11 @@ class DataContractAdapter:
         return self._run("export", "html", str(contract.path), "--output", str(output))
 
     def changelog(self, contract: ContractLocation, against: str, root: Path) -> CommandResult:
-        with self._base_contract(contract, against, root) as base:
+        with _BaseContract(contract, against, root) as base:
             return self._run("changelog", str(base), str(contract.path))
 
     def breaking(self, contract: ContractLocation, against: str, root: Path) -> CommandResult:
-        with self._base_contract(contract, against, root) as base:
+        with _BaseContract(contract, against, root) as base:
             return self._run("breaking", str(base), str(contract.path))
 
     def _run(self, *arguments: str) -> CommandResult:
@@ -69,10 +69,6 @@ class DataContractAdapter:
             returncode=completed.returncode,
             output=(completed.stdout + completed.stderr).strip(),
         )
-
-    @staticmethod
-    def _base_contract(contract: ContractLocation, against: str, root: Path) -> _BaseContract:
-        return _BaseContract(contract, against, root)
 
 
 class _BaseContract:

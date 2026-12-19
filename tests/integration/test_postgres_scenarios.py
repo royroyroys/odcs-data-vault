@@ -4,6 +4,7 @@ import pytest
 
 from odcs_control.application.plan_drift import plan_drift
 from odcs_control.application.run_scenario import reset_scenarios, run_scenario
+from odcs_control.settings import ConfigurationError
 
 pytestmark = pytest.mark.integration
 
@@ -38,3 +39,10 @@ def test_aligned_source_has_no_drift() -> None:
 def test_scenario_meets_policy_expectation(scenario: str, policy: str) -> None:
     result = run_scenario(scenario, policy, "local")
     assert result["passed"] is True, result
+    assert plan_drift("retail_postgres", "local", "controlled").decisions == []
+
+
+def test_scenario_reverts_after_policy_error() -> None:
+    with pytest.raises(ConfigurationError, match="unknown-policy"):
+        run_scenario("additive-attribute", "unknown-policy", "local")
+    assert plan_drift("retail_postgres", "local", "controlled").decisions == []

@@ -8,13 +8,16 @@ from unittest.mock import patch
 import pytest
 import yaml
 
+from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.adapters.dataform_adapter import DataformAdapter
 from odcs_control.application.run_sandbox import (
     configure_dataform,
     read_payloads,
     resolve_project,
+    run_sandbox,
     sandbox_actions,
 )
+from odcs_control.settings import find_repo_root
 
 
 def test_resolve_project_prefers_gcp_project() -> None:
@@ -139,3 +142,24 @@ def test_read_payloads_validation(tmp_path: Path) -> None:
 
     (tmp_path / "bad.json").unlink()
     assert read_payloads(tmp_path) == {"orders": [{"order_id": 1}]}
+
+
+def test_failed_contract_gate_never_runs_dataform() -> None:
+    failed = CommandResult(command=("datacontract", "test"), returncode=4, output="invalid")
+    with (
+        patch("odcs_control.application.run_sandbox.resolve_project", return_value="demo"),
+        patch("odcs_control.application.run_sandbox.configure_dataform", return_value={}),
+        patch(
+            "odcs_control.application.run_sandbox._load_append_only",
+            return_value=["customers", "orders"],
+        ),
+        patch("odcs_control.application.run_sandbox.DataContractAdapter") as contract_adapter,
+        patch("odcs_control.application.run_sandbox.DataformAdapter") as dataform_adapter,
+    ):
+        contract_adapter.return_value.test.return_value = failed
+        result = run_sandbox("sample_data/red", root=find_repo_root())
+
+    assert result["status"] == "failed"
+    assert result["stages"]["halted"] == "Contract test failed; Dataform was not executed."
+    assert "dataform_run" not in result["stages"]
+    dataform_adapter.return_value.run.assert_not_called()

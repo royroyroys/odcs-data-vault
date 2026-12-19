@@ -27,8 +27,17 @@ class DataContractAdapter:
     def lint(self, contract: ContractLocation) -> CommandResult:
         return self._run("lint", str(contract.path))
 
-    def test(self, contract: ContractLocation, server: str) -> CommandResult:
-        return self._run("test", "--server", server, str(contract.path))
+    def test(
+        self, contract: ContractLocation, server: str, checks: str | None = None
+    ) -> CommandResult:
+        arguments = ["test", "--server", server]
+        if checks:
+            arguments += ["--checks", checks]
+        return self._run(*arguments, str(contract.path))
+
+    def export_html(self, contract: ContractLocation, output: Path) -> CommandResult:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        return self._run("export", "html", str(contract.path), "--output", str(output))
 
     def changelog(self, contract: ContractLocation, against: str, root: Path) -> CommandResult:
         with self._base_contract(contract, against, root) as base:

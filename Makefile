@@ -5,7 +5,7 @@ DATAFORM ?= $(CURDIR)/node_modules/.bin/dataform
 TOFU ?= tofu
 
 .PHONY: help setup source-up source-down source-reset check test test-integration test-e2e performance demo ui \
-	up down demo-pass demo-fail \
+	up down demo-pass demo-fail docs-export \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
 help: ## Show available targets
@@ -63,6 +63,9 @@ up: ## Compile contracts and create the sandbox GCP environment (uses your ADC)
 
 down: ## Destroy the sandbox GCP environment
 	$(TOFU) -chdir=terraform/examples/quickstart destroy
+
+docs-export: ## Export all contracts as a static HTML catalog under .artifacts/
+	$(UV_RUN) odcs-control contracts export-html
 
 demo-pass: ## Load valid samples, pass the contract gate and build the vault
 	$(UV_RUN) odcs-control sandbox run sample_data/green

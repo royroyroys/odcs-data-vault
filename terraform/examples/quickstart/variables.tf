@@ -4,8 +4,9 @@ variable "project_id" {
 }
 
 variable "region" {
-  type    = string
-  default = "australia-southeast1"
+  description = "BigQuery and bucket location; matches the contract's GCP_LOCATION default"
+  type        = string
+  default     = "US"
 }
 
 variable "labels" {

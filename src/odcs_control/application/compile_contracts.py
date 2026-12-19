@@ -13,6 +13,10 @@ SHOWCASE_GLOB = "showcase/*/contract.odcs.yaml"
 TFVARS_PATH = "terraform/examples/quickstart/generated_contracts.auto.tfvars.json"
 DATAFORM_PATH = "dataform/includes/contracts.json"
 
+# Committed outputs must always be fresh; git-ignored build artefacts are
+# regenerated on demand so fresh clones pass `contracts compile --check`.
+COMMITTED_PATHS = (DATAFORM_PATH,)
+
 
 def _contracts_json(contracts: list[CompiledContract]) -> dict[str, Any]:
     return {
@@ -91,15 +95,16 @@ def compile_showcase(
     written: list[str] = []
     stale: list[str] = []
     for path, content in outputs.items():
+        relative = str(path.relative_to(root))
         current = path.read_text(encoding="utf-8") if path.exists() else None
         if current == content:
             continue
-        if check:
-            stale.append(str(path.relative_to(root)))
+        if check and relative in COMMITTED_PATHS:
+            stale.append(relative)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-            written.append(str(path.relative_to(root)))
+            written.append(relative)
 
     return {
         "contracts": [contract.name for contract in contracts],

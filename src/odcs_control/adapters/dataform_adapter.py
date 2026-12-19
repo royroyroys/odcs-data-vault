@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 from odcs_control.adapters.datacontract_adapter import CommandResult
@@ -14,10 +15,10 @@ class DataformAdapter:
     def compile(self) -> CommandResult:
         return self._run("compile")
 
-    def run(self) -> CommandResult:
-        return self._run("run")
+    def run(self, actions: Sequence[str] | None = None) -> CommandResult:
+        return self._run("run", actions)
 
-    def _run(self, action: str) -> CommandResult:
+    def _run(self, action: str, actions: Sequence[str] | None = None) -> CommandResult:
         dataform = shutil.which("dataform")
         local_dataform = self.project_dir.parent / "node_modules" / ".bin" / "dataform"
         if not dataform and local_dataform.is_file():
@@ -28,7 +29,7 @@ class DataformAdapter:
                 127,
                 "Dataform CLI not found. Run `make setup` to install repository tooling.",
             )
-        command = (dataform, action)
+        command = (dataform, action, *(("--actions", *actions) if actions else ()))
         completed = subprocess.run(
             command,
             cwd=self.project_dir,

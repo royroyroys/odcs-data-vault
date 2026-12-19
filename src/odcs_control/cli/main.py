@@ -19,7 +19,7 @@ from odcs_control.cli import (
     verify,
 )
 from odcs_control.cli.common import CliState, command_errors, emit
-from odcs_control.settings import source_connection_url, validate_repository, load_pipeline
+from odcs_control.settings import load_pipeline, validate_repository
 
 app = typer.Typer(
     name="odcs-control",
@@ -51,9 +51,10 @@ def doctor(ctx: typer.Context) -> None:
     state = ctx.ensure_object(CliState)
     repository = validate_repository()
     pipeline = load_pipeline("retail_postgres")
+    source_url = os.environ.get(pipeline.source.connection_url_env)
     checks = {
         "repository": "ok",
-        "source_url": "configured" if os.environ.get(pipeline.source.connection_url_env) else "missing",
+        "source_url": "configured" if source_url else "missing",
         "gcp_project": "configured" if os.environ.get("GCP_PROJECT_ID") else "not configured",
     }
     executables = {

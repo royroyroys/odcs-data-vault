@@ -16,7 +16,7 @@ def run(pipeline_settings: PipelineSettings, policy: PolicySettings) -> Any:
 
     source = sql_database(
         credentials=source_connection_url(pipeline_settings),
-        schema=pipeline_settings.source.schema,
+        schema=pipeline_settings.source.source_schema,
     ).with_resources(*pipeline_settings.source.tables)
     destination_pipeline = dlt.pipeline(
         pipeline_name="retail_postgres_to_bigquery",

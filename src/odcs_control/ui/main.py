@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from odcs_control.application.inspect_run import list_runs
 from odcs_control.settings import contract_locations, load_environment, validate_repository
 
@@ -36,7 +38,12 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
             ui.table(
                 columns=[
                     {"name": "name", "label": "Contract", "field": "name", "align": "left"},
-                    {"name": "path", "label": "Current ODCS file", "field": "path", "align": "left"},
+                    {
+                        "name": "path",
+                        "label": "Current ODCS file",
+                        "field": "path",
+                        "align": "left",
+                    },
                 ],
                 rows=[
                     {"name": name, "path": str(location.path)}
@@ -60,7 +67,7 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
     ui.run(host=host, port=port, title="ODCS Data Vault", reload=False, show=False)
 
 
-def _metric(ui: object, label: str, value: int) -> None:
+def _metric(ui: Any, label: str, value: int) -> None:
     with ui.card().classes("min-w-40"):
         ui.label(str(value)).classes("text-3xl font-semibold")
         ui.label(label).classes("text-slate-600")

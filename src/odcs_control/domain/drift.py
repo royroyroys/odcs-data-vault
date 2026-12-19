@@ -41,9 +41,8 @@ def classify_drift(
         actual = {column.name: column for column in observed_table.columns}
 
         for column in sorted(actual.keys() - expected.keys()):
-            items.append(
-                DriftItem(table_name, DriftKind.ADDED_COLUMN, column, None, actual[column].logical_type)
-            )
+            observed_type = actual[column].logical_type
+            items.append(DriftItem(table_name, DriftKind.ADDED_COLUMN, column, None, observed_type))
         for column in sorted(expected.keys() - actual.keys()):
             items.append(
                 DriftItem(

@@ -17,12 +17,3 @@ def run(
 ) -> None:
     state = get_state(ctx)
     emit(ctx, run_ingestion(pipeline, policy, state.environment))
-
-
-@app.command("schema-export")
-@command_errors
-def schema_export(ctx: typer.Context, pipeline: str) -> None:
-    raise RuntimeError(
-        "Observed dlt schema export is a Phase 3 capability. Use `drift scan` for the "
-        "currently implemented contract-to-source comparison."
-    )

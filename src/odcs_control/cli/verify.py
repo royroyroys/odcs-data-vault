@@ -1,18 +1,21 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import typer
 
+from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.application.verify_alignment import verify_products, verify_raw, verify_source
 from odcs_control.cli.common import command_errors, emit_result
 
 app = typer.Typer(no_args_is_help=True)
 
 
-def _run(ctx: typer.Context, results: list[object]) -> None:
+def _run(ctx: typer.Context, results: Sequence[CommandResult]) -> None:
     failed = False
     for result in results:
-        emit_result(ctx, result)  # type: ignore[arg-type]
-        failed = failed or not result.succeeded  # type: ignore[attr-defined]
+        emit_result(ctx, result)
+        failed = failed or not result.succeeded
     if failed:
         raise typer.Exit(code=4)
 

@@ -30,7 +30,8 @@ class LocalArtifactStore:
         return record
 
     def finish_run(self, record: RunRecord) -> None:
-        self._write_json_atomic(self.run_path(record.run_id) / "run.json", record.model_dump(mode="json"))
+        path = self.run_path(record.run_id) / "run.json"
+        self._write_json_atomic(path, record.model_dump(mode="json"))
 
     def write_json(self, run_id: str, name: str, content: Any) -> Path:
         path = self.run_path(run_id) / name

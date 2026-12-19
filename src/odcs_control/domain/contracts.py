@@ -25,7 +25,9 @@ class TableSchema:
         return frozenset(column.name for column in self.columns if column.primary_key)
 
 
-def read_contract_tables(path: Path, selected_tables: tuple[str, ...] = ()) -> dict[str, TableSchema]:
+def read_contract_tables(
+    path: Path, selected_tables: tuple[str, ...] = ()
+) -> dict[str, TableSchema]:
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(document, dict):
         raise ValueError(f"Expected an ODCS mapping in {path}")

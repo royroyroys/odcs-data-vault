@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 from odcs_control.application.compile_contracts import compile_showcase
@@ -56,6 +57,7 @@ def _showcase_root(tmp_path: Path) -> Path:
     target = tmp_path / "contracts" / "showcase" / "sandbox_retail"
     target.mkdir(parents=True)
     (target / "contract.odcs.yaml").write_bytes(SHOWCASE.read_bytes())
+    shutil.copytree("config/policies", tmp_path / "config/policies")
     return tmp_path
 
 

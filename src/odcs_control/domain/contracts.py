@@ -35,18 +35,19 @@ def read_contract_tables(
     if not isinstance(objects, list):
         raise ValueError(f"ODCS schema must be a list in {path}")
 
+    selected = frozenset(selected_tables)
     tables: dict[str, TableSchema] = {}
     for item in objects:
         if not isinstance(item, dict):
             continue
         name = str(item.get("physicalName") or item.get("name"))
-        if selected_tables and name not in selected_tables:
+        if selected and name not in selected:
             continue
         properties = item.get("properties", [])
         columns = tuple(_read_column(column) for column in properties)
         tables[name] = TableSchema(name=name, columns=columns)
 
-    missing = set(selected_tables).difference(tables)
+    missing = selected.difference(tables)
     if missing:
         raise ValueError(f"Selected tables missing from {path}: {', '.join(sorted(missing))}")
     return tables

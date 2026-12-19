@@ -39,6 +39,7 @@ def classify_drift(
         observed_table = observed[table_name]
         expected = {column.name: column for column in expected_table.columns}
         actual = {column.name: column for column in observed_table.columns}
+        business_keys = expected_table.business_keys
 
         for column in sorted(actual.keys() - expected.keys()):
             observed_type = actual[column].logical_type
@@ -51,13 +52,13 @@ def classify_drift(
                     column,
                     expected[column].logical_type,
                     None,
-                    column in expected_table.business_keys,
+                    column in business_keys,
                 )
             )
         for column in sorted(expected.keys() & actual.keys()):
             expected_column = expected[column]
             observed_column = actual[column]
-            business_key = column in expected_table.business_keys
+            business_key = column in business_keys
             expected_type = normalise_logical_type(expected_column.logical_type)
             observed_type = normalise_logical_type(observed_column.logical_type)
             if expected_type != observed_type:

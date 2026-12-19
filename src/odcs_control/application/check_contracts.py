@@ -9,7 +9,8 @@ from odcs_control.settings import contract_locations, find_repo_root
 def lint_contracts(contract_name: str | None = None) -> list[CommandResult]:
     locations = contract_locations()
     selected = [locations[contract_name]] if contract_name else list(locations.values())
-    return [DataContractAdapter().lint(contract) for contract in selected]
+    adapter = DataContractAdapter()
+    return [adapter.lint(contract) for contract in selected]
 
 
 def test_contract(contract_name: str, server: str) -> CommandResult:

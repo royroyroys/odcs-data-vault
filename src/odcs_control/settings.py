@@ -154,24 +154,30 @@ def policy_names(root: Path | None = None) -> list[str]:
     return sorted(path.stem for path in (root / "config" / "policies").glob("*.yaml"))
 
 
+def pipeline_contracts(pipeline: PipelineSettings) -> tuple[ContractLocation, ContractLocation]:
+    source = pipeline.contract
+    product_path = pipeline.dataform.product_contract
+    return (
+        ContractLocation(
+            name=source.name,
+            path=source.path,
+            servers={"postgres": source.postgres_server, "bigquery": source.bigquery_server},
+        ),
+        ContractLocation(
+            name=product_path.parent.name,
+            path=product_path,
+            servers={"bigquery": pipeline.dataform.product_server},
+        ),
+    )
+
+
 def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
     root = root or find_repo_root()
     locations: dict[str, ContractLocation] = {}
     for pipeline_name in pipeline_names(root):
-        pipeline = load_pipeline(pipeline_name, root)
-        source = pipeline.contract
-        locations[source.name] = ContractLocation(
-            name=source.name,
-            path=source.path,
-            servers={"postgres": source.postgres_server, "bigquery": source.bigquery_server},
-        )
-        product_path = pipeline.dataform.product_contract
-        product_name = product_path.parent.name
-        locations[product_name] = ContractLocation(
-            name=product_name,
-            path=product_path,
-            servers={"bigquery": pipeline.dataform.product_server},
-        )
+        source, product = pipeline_contracts(load_pipeline(pipeline_name, root))
+        locations[source.name] = source
+        locations[product.name] = product
     return locations
 
 
@@ -189,8 +195,6 @@ def validate_repository(root: Path | None = None) -> dict[str, list[str]]:
     root = root or find_repo_root()
     pipelines = pipeline_names(root)
     policies = policy_names(root)
-    for name in pipelines:
-        load_pipeline(name, root)
     for name in policies:
         load_policy(name, root)
     contracts = contract_locations(root)

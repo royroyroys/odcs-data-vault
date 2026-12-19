@@ -2,7 +2,7 @@ ENV ?= local
 POLICY ?= controlled
 UV_RUN ?= uv run
 
-.PHONY: help setup source-up source-down source-reset check test test-integration test-e2e demo ui \
+.PHONY: help setup source-up source-down source-reset check test test-integration test-e2e performance demo ui \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
 help: ## Show available targets
@@ -38,6 +38,9 @@ test-integration: ## Run tests against the local PostgreSQL fixture
 
 test-e2e: ## Run tests against an existing GCP environment
 	ODCS_RUN_GCP_E2E=true ODCS_GCP_ENV=$(ENV) uv run pytest tests/e2e -m gcp
+
+performance: ## Record local control-plane performance evidence
+	$(UV_RUN) odcs-control performance run
 
 demo: ## Run the complete pipeline against the selected environment
 	$(UV_RUN) odcs-control --env $(ENV) pipeline run retail_postgres --policy $(POLICY)

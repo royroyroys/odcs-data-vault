@@ -1,27 +1,22 @@
 from __future__ import annotations
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
-from odcs_control.settings import contract_locations, load_pipeline
+from odcs_control.settings import load_pipeline, pipeline_contracts
 
 
 def verify_source(pipeline_name: str) -> CommandResult:
     pipeline = load_pipeline(pipeline_name)
-    contract = contract_locations()[pipeline.contract.name]
-    return DataContractAdapter().test(contract, pipeline.contract.postgres_server)
+    source, _ = pipeline_contracts(pipeline)
+    return DataContractAdapter().test(source, pipeline.contract.postgres_server)
 
 
 def verify_raw(pipeline_name: str) -> CommandResult:
     pipeline = load_pipeline(pipeline_name)
-    from odcs_control.settings import contract_locations
-
-    contract = contract_locations()[pipeline.contract.name]
-    return DataContractAdapter().test(contract, pipeline.contract.bigquery_server)
+    source, _ = pipeline_contracts(pipeline)
+    return DataContractAdapter().test(source, pipeline.contract.bigquery_server)
 
 
 def verify_products(pipeline_name: str) -> CommandResult:
     pipeline = load_pipeline(pipeline_name)
-    from odcs_control.settings import contract_locations
-
-    product_name = pipeline.dataform.product_contract.parent.name
-    contract = contract_locations()[product_name]
-    return DataContractAdapter().test(contract, pipeline.dataform.product_server)
+    _, product = pipeline_contracts(pipeline)
+    return DataContractAdapter().test(product, pipeline.dataform.product_server)

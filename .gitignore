@@ -27,7 +27,7 @@ node_modules/
 dataform/node_modules/
 dataform/.dataform/
 
-# Terraform
+# OpenTofu state and plans
 .terraform/
 *.tfstate
 *.tfstate.backup

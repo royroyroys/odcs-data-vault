@@ -67,7 +67,7 @@ def _doctor(args: argparse.Namespace) -> int:
             },
             "executables": {
                 name: shutil.which(name) or "not found"
-                for name in ("datacontract", "dlt", "npm", "terraform", "docker")
+                for name in ("datacontract", "dlt", "npm", "tofu", "docker")
             },
             "repository": repository,
         },

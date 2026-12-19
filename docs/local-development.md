@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Use the devcontainer, or install Python 3.15.2, uv 0.14.0 or a later 0.14 release, Docker, Node.js 26.15.1 LTS and Terraform. Python dependencies, the build backend, Ruff and ty are managed through uv.
+Use the devcontainer, or install Python 3.15.2, uv 0.14.0 or a later 0.14 release, Docker, Node.js 26.15.1 LTS and OpenTofu 1.13.12. Python dependencies, the build backend, Ruff and ty are managed through uv.
 
 ## Toolchain baseline
 
@@ -15,9 +15,12 @@ Use the devcontainer, or install Python 3.15.2, uv 0.14.0 or a later 0.14 releas
 | NiceGUI | 4.2.x |
 | Dataform CLI and core | 3.2.1 |
 | Node.js | 26.15.1 LTS |
+| OpenTofu | 1.13.12 |
 | datacontract-cli | 1.3.0 in an isolated Python 3.15 compatibility-test environment |
 
 Version constraints live in `pyproject.toml`, `package.json` and `tooling/requirements.txt`. Node 27 is still prerelease and is not used by the showcase. Committing fully resolved Python and npm lockfiles remains a separate Phase 1 task, so this documentation does not assume that those files exist locally.
+
+OpenTofu consumes the existing Terraform-compatible HCL and state format. The `terraform/` path, `.tf` files and `terraform` blocks therefore remain, while the CLI is `tofu`. Provider lockfiles are committed and pin providers from the OpenTofu registry.
 
 ## Setup
 
@@ -43,7 +46,7 @@ For the headless core alone, use `uv sync --no-dev`. The CLI itself uses `argpar
 - Python application dependencies declared in `pyproject.toml`.
 - The isolated datacontract-cli requirement.
 - Dataform's npm manifest.
-- GitHub Actions, all Terraform roots, the development Dockerfile and devcontainer features.
+- GitHub Actions, all OpenTofu provider roots, the development Dockerfile and devcontainer features.
 
 Dependabot opens pull requests for review; it does not merge them or deploy changes. Run `make check` and `make test`, plus integration checks relevant to the changed dependency, before merging. The expanded configuration starts scheduling updates when it reaches the default branch.
 

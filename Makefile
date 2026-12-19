@@ -10,7 +10,7 @@ help: ## Show available targets
 
 setup: ## Install Python and Dataform development dependencies
 	uv sync --all-extras
-	npm ci --prefix dataform
+	npm install --global @dataform/cli@3.2.1
 
 source-up: ## Start the synthetic PostgreSQL source
 	docker compose up -d postgres
@@ -27,7 +27,7 @@ check: ## Run static checks and read-only configuration checks
 	uv run mypy
 	uv run odcs-control config validate
 	uv run odcs-control contracts lint
-	npm --prefix dataform run compile
+	cd dataform && dataform compile
 	terraform -chdir=terraform/environments/dev fmt -check -recursive
 
 test: ## Run unit tests
@@ -37,7 +37,7 @@ test-integration: ## Run tests against the local PostgreSQL fixture
 	uv run pytest tests/integration -m integration
 
 test-e2e: ## Run tests against an existing GCP environment
-	uv run pytest tests/e2e -m gcp --env=$(ENV)
+	ODCS_RUN_GCP_E2E=true ODCS_GCP_ENV=$(ENV) uv run pytest tests/e2e -m gcp
 
 demo: ## Run the complete pipeline against the selected environment
 	$(UV_RUN) odcs-control --env $(ENV) pipeline run retail_postgres --policy $(POLICY)

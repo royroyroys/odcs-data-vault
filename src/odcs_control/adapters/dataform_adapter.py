@@ -18,10 +18,14 @@ class DataformAdapter:
         return self._run("run")
 
     def _run(self, action: str) -> CommandResult:
-        npm = shutil.which("npm")
-        if not npm:
-            return CommandResult(("npm", action), 127, "npm is required to run Dataform")
-        command = (npm, "run", action)
+        dataform = shutil.which("dataform")
+        if not dataform:
+            return CommandResult(
+                ("dataform", action),
+                127,
+                "Install the Dataform CLI with `npm install -g @dataform/cli@3.2.1`",
+            )
+        command = (dataform, action)
         completed = subprocess.run(
             command,
             cwd=self.project_dir,

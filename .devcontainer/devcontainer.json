@@ -5,13 +5,13 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22"
+      "version": "22.12.0"
     },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/terraform:1": {},
     "ghcr.io/devcontainers/features/gcloud-cli:1": {}
   },
-  "postCreateCommand": "uv sync --all-extras && npm ci --prefix dataform",
+  "postCreateCommand": "uv sync --all-extras && npm install --global @dataform/cli@3.2.1",
   "forwardPorts": [8080],
   "customizations": {
     "vscode": {

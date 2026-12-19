@@ -1,0 +1,169 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: 3fcf7cd7-1a11-404e-9425-aa3414087c19
+name: sandbox_retail
+version: 1.0.0
+status: active
+domain: sandbox
+description:
+  purpose: Showcase ODCS v3.2.0 features on synthetic customers and orders for the generic quickstart.
+  usage: Use with the terraform/examples/quickstart sandbox, sample_data payloads and generated Dataform models. Not a consumer mart.
+tags:
+  - showcase
+  - sandbox
+  - bigquery
+  - data-vault
+servers:
+  - server: bigquery
+    type: bigquery
+    project: ${GCP_PROJECT}
+    dataset: ${DATASET_PREFIX:-odcs_demo}
+    location: ${GCP_LOCATION:-US}
+    environment: ${ENV:-sandbox}
+schema:
+  - name: customers
+    logicalType: object
+    physicalType: table
+    description: Synthetic customer records for the sandbox landing area.
+    context:
+      instructions: Treat customer_id as the only stable business key; email may change over time. Rows are synthetic and safe to delete at any time.
+      verifiedStatements:
+        - question: Can this table be rebuilt from sample_data at any time?
+          answer: Yes. The payloads under sample_data/ fully regenerate the landing table.
+      constraints:
+        - constraint: Never load real customer data into the sandbox dataset.
+    customProperties:
+      - property: dvHub
+        value: hub_customer
+      - property: dvSatellite
+        value: sat_customer_details
+      - property: dvRecordSource
+        value: sandbox_landing
+      - property: dvBusinessKeys
+        value: customer_id
+    quality:
+      - metric: rowCount
+        mustBeGreaterThan: 0
+    properties:
+      - name: customer_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+        description: Stable customer business key.
+        quality:
+          - metric: nullValues
+            mustBe: 0
+      - name: email
+        logicalType: string
+        required: true
+        classification: restricted
+        logicalTypeOptions:
+          format: email
+          maxLength: 320
+        semanticType: dimension
+        synonyms:
+          - synonym: email_address
+          - synonym: contact_email
+      - name: full_name
+        logicalType: string
+        required: false
+        semanticType: dimension
+        synonyms:
+          - synonym: customer_name
+          - synonym: display_name
+      - name: loyalty_tier
+        logicalType: string
+        required: true
+        semanticType: dimension
+        enum:
+          - value: bronze
+            label: Bronze tier
+          - value: silver
+            label: Silver tier
+          - value: gold
+            label: Gold tier
+      - name: legacy_segment
+        logicalType: string
+        required: false
+        deprecated: true
+        description: Retained for the deprecation showcase; do not map new consumers to this field.
+      - name: created_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions:
+          timezone: true
+  - name: orders
+    logicalType: object
+    physicalType: table
+    description: Synthetic order headers for the sandbox landing area.
+    context:
+      instructions: order_total is always expressed in whole major currency units and must never be negative.
+      verifiedStatements:
+        - question: Which order statuses are allowed?
+          answer: Only the enumerated pending, processing, shipped and cancelled values.
+      constraints:
+        - constraint: A negative order_total is a contract breach and must halt the pipeline.
+    customProperties:
+      - property: dvHub
+        value: hub_order
+      - property: dvSatellite
+        value: sat_order_details
+      - property: dvLink
+        value: link_customer_order
+      - property: dvRecordSource
+        value: sandbox_landing
+      - property: dvBusinessKeys
+        value: order_id
+    quality:
+      - metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        description: Reject any order with a negative total before it reaches the raw vault.
+        query: SELECT COUNT(*) AS violations FROM orders WHERE order_total < 0
+        mustBe: 0
+    properties:
+      - name: order_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+        quality:
+          - metric: nullValues
+            mustBe: 0
+      - name: customer_id
+        logicalType: integer
+        required: true
+        description: Foreign business key to customers.customer_id; drives the Data Vault link.
+      - name: order_status
+        logicalType: string
+        required: true
+        semanticType: dimension
+        enum:
+          - value: pending
+            label: Pending
+          - value: processing
+            label: Processing
+          - value: shipped
+            label: Shipped
+          - value: cancelled
+            label: Cancelled
+      - name: order_total
+        logicalType: number
+        required: true
+        semanticType: measure
+        synonyms:
+          - synonym: revenue
+          - synonym: total_amount
+        logicalTypeOptions:
+          minimum: 0
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions:
+          timezone: true
+slaProperties:
+  - id: sandbox_orders_freshness
+    property: freshness
+    value: 24
+    unit: h
+    element: orders.updated_at
+    driver: analytics

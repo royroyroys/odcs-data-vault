@@ -11,7 +11,7 @@
     "ghcr.io/devcontainers/features/terraform:1": {},
     "ghcr.io/devcontainers/features/gcloud-cli:1": {}
   },
-  "postCreateCommand": "uv sync --all-extras && npm install --global @dataform/cli@3.2.1",
+  "postCreateCommand": "make setup",
   "forwardPorts": [8080],
   "customizations": {
     "vscode": {

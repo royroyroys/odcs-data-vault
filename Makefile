@@ -8,8 +8,9 @@ UV_RUN ?= uv run
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-22s %s\n", $$1, $$2}'
 
-setup: ## Install Python and Dataform development dependencies
+setup: ## Install Python, contract and Dataform development tools
 	uv sync --all-extras
+	uv tool install --force --python 3.14 "datacontract-cli[bigquery,postgres]>=1.3.0,<2"
 	npm install --global @dataform/cli@3.2.1
 
 source-up: ## Start the synthetic PostgreSQL source

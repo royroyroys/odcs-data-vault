@@ -4,7 +4,7 @@ The GitHub integration used for the initial repository build did not have permis
 
 ## Pull requests
 
-Run Python lint, formatting, ty and unit tests through uv; ODCS lint and compatibility checks; Postgres integration and scenario tests; Dataform compilation; Terraform formatting and validation; and NiceGUI import checks. Record the local performance smoke test as an artefact without applying a timing gate until representative CI baselines exist.
+Use `make setup` so CI installs the same isolated Python 3.14 datacontract tool and Dataform CLI. Run Python lint, formatting, ty and unit tests through uv; ODCS lint and compatibility checks; Postgres integration and scenario tests; Dataform compilation; Terraform formatting and validation; and NiceGUI import and page-response checks. Record the local performance smoke test as an artefact without applying a timing gate until representative CI baselines exist.
 
 ## Development deployment
 

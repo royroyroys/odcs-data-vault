@@ -51,11 +51,11 @@ The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer 
 
 ## Local setup
 
-Prerequisites: Python 3.15.2, uv 0.13.13 or a later 0.13 release, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
+Prerequisites: Python 3.15.2, uv 0.14.0 or a later 0.14 release, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
 
 The Python toolchain uses the Astral stack throughout: uv for interpreters, environments and dependencies, `uv_build` for packaging, Ruff for linting and formatting, and ty for type checking. Development tools are defined in uv's native `dependency-groups` and executed with `uv run`.
 
-The headless core has only two direct runtime libraries: Pydantic for validated settings and PyYAML for ODCS and repository configuration. The CLI uses `argparse` from the standard library. dlt, datacontract-cli and NiceGUI remain separate extras so headless configuration, drift and performance checks do not install the full integration stack.
+The headless core has only two direct runtime libraries: Pydantic for validated settings and PyYAML for ODCS and repository configuration. The CLI uses `argparse` from the standard library. dlt and NiceGUI 4.2 remain separate extras. datacontract-cli 1.3 is installed by `make setup` as an isolated Python 3.14 uv tool because its latest release does not yet declare Python 3.15 support.
 
 ```bash
 make setup

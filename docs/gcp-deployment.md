@@ -6,7 +6,7 @@ Offline compilation and validation pass, but no complete live GCP deployment is 
 
 Follow the [sandbox quickstart](../README.md#2-disposable-gcp-sandbox) for the command sequence.
 
-The quickstart defaults to local OpenTofu state, application-default credentials and `sandbox_mode = true`. The latter allows clean destruction of tables and the artefact bucket. Hosted Dataform, Cloud Workflows and PostgreSQL CDC are opt-in extras.
+The quickstart defaults to local OpenTofu state, application-default credentials and `sandbox_mode = true`. It creates only the BigQuery landing, staging and vault resources used by the demo, all removable during cleanup.
 
 Keep `GCP_PROJECT` and the quickstart `project_id` aligned. `GCP_LOCATION` defaults to `US` and must match the quickstart region. The showcase contract also accepts `DATASET_PREFIX` and `ENV` overrides.
 

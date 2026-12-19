@@ -24,12 +24,6 @@ BQ_TYPE_MAP = {
     "bytes": "BYTES",
 }
 
-TECHNICAL_COLUMNS = (
-    ("_load_dts", "TIMESTAMP"),
-    ("_record_source", "STRING"),
-    ("_op_type", "STRING"),
-)
-
 _LABEL_CHARS = re.compile(r"[^a-z0-9_-]+")
 
 
@@ -84,23 +78,12 @@ class CompiledTable:
     dv_satellite: str = ""
     dv_link: str = ""
 
-    @property
-    def landing_columns(self) -> tuple[CompiledColumn, ...]:
-        technical = tuple(
-            CompiledColumn(name=name, type=column_type, mode="NULLABLE")
-            for name, column_type in TECHNICAL_COLUMNS
-        )
-        return self.columns + technical
-
 
 @dataclass(frozen=True)
 class CompiledContract:
     name: str
     domain: str
     dataset: str
-    project: str
-    location: str
-    environment: str
     tables: tuple[CompiledTable, ...]
 
     @property
@@ -164,8 +147,5 @@ def compile_contract(path: Path, environ: Mapping[str, str] | None = None) -> Co
         name=str(contract.name),
         domain=str(contract.domain or "sandbox"),
         dataset=interpolate(str(server.dataset or ""), environ),
-        project=interpolate(str(server.project or ""), environ),
-        location=interpolate(str(server.location or "US"), environ),
-        environment=interpolate(str(server.environment or "sandbox"), environ),
         tables=tuple(tables),
     )

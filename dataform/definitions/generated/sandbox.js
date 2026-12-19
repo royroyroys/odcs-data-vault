@@ -1,5 +1,5 @@
-// Generated Data Vault models for showcase contracts. Do not edit by hand;
-// change contracts/showcase/*/contract.odcs.yaml and run `odcs-control contracts compile`.
+// Build Data Vault models from compiled showcase metadata.
+// After contract changes, run `odcs-control contracts compile` before compiling Dataform.
 
 const { contracts } = require("includes/contracts.json");
 const dv = require("includes/datavault.js");

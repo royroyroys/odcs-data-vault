@@ -22,28 +22,16 @@ def _contracts_json(contracts: list[CompiledContract]) -> dict[str, Any]:
     return {
         "contracts": [
             {
-                "name": contract.name,
-                "domain": contract.domain,
                 "dataset": contract.dataset,
-                "location": contract.location,
-                "environment": contract.environment,
-                "labels": contract.labels,
                 "tables": [
                     {
                         "name": table.name,
-                        "description": table.description,
                         "businessKeys": list(table.business_keys),
                         "recordSource": table.record_source,
                         "hub": table.dv_hub,
                         "satellite": table.dv_satellite,
                         "link": table.dv_link,
-                        "columns": [
-                            {"name": column.name, "type": column.type} for column in table.columns
-                        ],
-                        "technicalColumns": [
-                            {"name": column.name, "type": column.type}
-                            for column in table.landing_columns[len(table.columns) :]
-                        ],
+                        "columns": [{"name": column.name} for column in table.columns],
                     }
                     for table in contract.tables
                 ],
@@ -62,7 +50,7 @@ def _tfvars_json(contracts: list[CompiledContract]) -> dict[str, Any]:
         "landing_tables": {
             table.name: {
                 "description": table.description,
-                "schema": [column.as_tfvars() for column in table.landing_columns],
+                "schema": [column.as_tfvars() for column in table.columns],
                 "labels": contract.labels,
             }
             for table in contract.tables

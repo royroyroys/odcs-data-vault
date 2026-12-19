@@ -21,6 +21,6 @@ Use the [sandbox quickstart](../README.md#2-disposable-gcp-sandbox):
 2. Run the green path and inspect the generated Dataform graph and incremental Data Vault objects.
 3. Re-run it, optionally after changing one source field, to show append-only landing and satellite history.
 4. Run the red path and show that the contract gate stops before Dataform.
-5. Export run evidence and destroy the quickstart resources.
+5. Destroy the quickstart resources and confirm cleanup.
 
 The live GCP sequence is not yet verified. Do not present expected behaviour as recorded evidence until that run has completed successfully.

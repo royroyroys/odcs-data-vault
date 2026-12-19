@@ -33,7 +33,7 @@ The CLI coordinates these steps. NiceGUI is an optional interface to the same ap
 
 ## 1. Local preview, without GCP
 
-Prerequisites: Python 3.12 to 3.15, uv 0.14.x, Docker, Node.js 26.15.1 LTS and OpenTofu 1.13.12. Python 3.15.2 is the tested baseline. A devcontainer is also provided.
+Use the devcontainer, or install the [documented prerequisites](docs/local-development.md#prerequisites).
 
 ```bash
 make setup
@@ -84,7 +84,7 @@ Use the [deployment guide](docs/gcp-deployment.md) for bootstrap and development
 
 - Enum values and labels, semantic types, synonyms and a deprecated field.
 - AI-facing context, service-level properties, metric quality checks and custom SQL.
-- Data Vault mappings for hubs, satellites, links, record sources and business keys.
+- Data Vault hub, satellite, link and record-source mappings, with ODCS primary keys.
 - Deterministic compilation into committed Dataform metadata and gitignored quickstart tfvars.
 
 `make docs-export` renders all three registered contracts as static HTML. [Contract governance](docs/contract-governance.md) covers change review, compatibility checks and property-only versus full contract tests.
@@ -113,13 +113,7 @@ OpenTofu owns infrastructure. Dataform owns transformations and explicit project
 | `fixtures/`, `sample_data/`, `scenarios/` | Synthetic source data, demo payloads and reversible drift |
 | `docs/` | Operating guides, automation specification and architecture decisions |
 
-Use `make help` or `uv run odcs-control --help` for the full command reference.
-
-## Toolchain and automation
-
-See [local development](docs/local-development.md) for the pinned Astral, Python, NiceGUI, Node.js, Dataform, datacontract-cli and OpenTofu baselines. datacontract-cli 1.3.0 declares support through Python 3.14, so it runs here in an isolated Python 3.15 compatibility-test environment.
-
-Dependabot actively checks the configured Python, npm, OpenTofu, Docker and devcontainer dependencies every Monday at 06:00 UTC. It never auto-merges. GitHub Actions is not yet active; [automation](docs/automation.md) explains the ready-to-copy credential-free workflow and the proposed cloud jobs.
+Use `make help` or `uv run odcs-control --help` for the full command reference. See [automation](docs/automation.md) for CI and dependency updates.
 
 ## Licence
 

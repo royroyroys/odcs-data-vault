@@ -72,7 +72,6 @@ def plan_drift(
     }
     report_path = store.write_json(record.run_id, "drift.json", report)
     store.write_text(record.run_id, "drift.md", _markdown_report(report))
-    store.write_text(record.run_id, "summary.md", _markdown_report(report))
     store.finish_run(record)
     return DriftPlan(record=record, decisions=decisions, report_path=report_path)
 

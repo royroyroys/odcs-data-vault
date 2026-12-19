@@ -47,7 +47,6 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 markers = [
   "integration: requires local services",
-  "gcp: requires real Google Cloud resources",
 ]
 
 [tool.ruff]

@@ -11,6 +11,7 @@ import yaml
 from odcs_control.adapters.dataform_adapter import DataformAdapter
 from odcs_control.application.run_sandbox import (
     configure_dataform,
+    read_payloads,
     resolve_project,
     sandbox_actions,
 )
@@ -123,3 +124,18 @@ def test_dataform_run_scopes_actions(tmp_path: Path) -> None:
         "--actions",
         "proj.dataset.table",
     )
+
+
+def test_read_payloads_validation(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not found"):
+        read_payloads(tmp_path / "missing")
+    with pytest.raises(ValueError, match=r"No \*\.json payloads"):
+        read_payloads(tmp_path)
+
+    (tmp_path / "orders.json").write_text('[{"order_id": 1}]', encoding="utf-8")
+    (tmp_path / "bad.json").write_text('{"not": "a list"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON array"):
+        read_payloads(tmp_path)
+
+    (tmp_path / "bad.json").unlink()
+    assert read_payloads(tmp_path) == {"orders": [{"order_id": 1}]}

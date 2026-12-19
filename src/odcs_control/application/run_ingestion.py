@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 from pathlib import Path
 from typing import Any
 
@@ -24,8 +23,7 @@ def run_ingestion(
     record = store.start_run("ingest", environment_name, pipeline_name, policy_name)
     try:
         module = importlib.import_module(f"odcs_control.pipelines.{pipeline_name}")
-        load_info = module.run(pipeline, policy)
-        serialised = _load_info(load_info)
+        serialised = module.run(pipeline, policy).asdict()
         store.write_json(record.run_id, "dlt-load-info.json", serialised)
         record = record.finish(RunStatus.SUCCEEDED, "dlt ingestion completed")
         store.finish_run(record)
@@ -35,13 +33,3 @@ def run_ingestion(
         store.write_text(record.run_id, "error.txt", str(exc))
         store.finish_run(record)
         raise
-
-
-def _load_info(load_info: Any) -> Any:
-    as_dict = getattr(load_info, "asdict", None)
-    if callable(as_dict):
-        return as_dict()
-    as_dict = getattr(load_info, "dict", None)
-    if callable(as_dict):
-        return as_dict()
-    return json.loads(json.dumps(load_info, default=str))

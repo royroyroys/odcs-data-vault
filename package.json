@@ -1,0 +1,7 @@
+{
+  "name": "odcs-data-vault-tooling",
+  "private": true,
+  "devDependencies": {
+    "@dataform/cli": "3.2.1"
+  }
+}

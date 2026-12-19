@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Literal, TypedDict
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -10,9 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 class ConfigurationError(RuntimeError):
     """Raised when repository configuration is missing or invalid."""
-
-
-SettingsT = TypeVar("SettingsT", bound="SettingsModel")
 
 
 class SettingsModel(BaseModel):
@@ -56,10 +53,19 @@ class PipelineSettings(SettingsModel):
     dataform: DataformSettings
 
 
+DltSchemaMode = Literal["evolve", "discard_value", "freeze", "discard_row"]
+
+
+class DltSchemaContract(TypedDict, total=False):
+    tables: DltSchemaMode | None
+    columns: DltSchemaMode | None
+    data_type: DltSchemaMode | None
+
+
 class PolicySettings(SettingsModel):
     name: str
     description: str
-    dlt_schema_contract: str | dict[str, str]
+    dlt_schema_contract: DltSchemaMode | DltSchemaContract
     drift: dict[str, str]
 
 
@@ -88,7 +94,9 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return content
 
 
-def _parse(model: type[SettingsT], content: dict[str, Any], path: Path) -> SettingsT:
+def _parse[SettingsT: "SettingsModel"](
+    model: type[SettingsT], content: dict[str, Any], path: Path
+) -> SettingsT:
     try:
         return model.model_validate(content)
     except ValidationError as exc:
@@ -146,24 +154,30 @@ def policy_names(root: Path | None = None) -> list[str]:
     return sorted(path.stem for path in (root / "config" / "policies").glob("*.yaml"))
 
 
+def pipeline_contracts(pipeline: PipelineSettings) -> tuple[ContractLocation, ContractLocation]:
+    source = pipeline.contract
+    product_path = pipeline.dataform.product_contract
+    return (
+        ContractLocation(
+            name=source.name,
+            path=source.path,
+            servers={"postgres": source.postgres_server, "bigquery": source.bigquery_server},
+        ),
+        ContractLocation(
+            name=product_path.parent.name,
+            path=product_path,
+            servers={"bigquery": pipeline.dataform.product_server},
+        ),
+    )
+
+
 def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
     root = root or find_repo_root()
     locations: dict[str, ContractLocation] = {}
     for pipeline_name in pipeline_names(root):
-        pipeline = load_pipeline(pipeline_name, root)
-        source = pipeline.contract
-        locations[source.name] = ContractLocation(
-            name=source.name,
-            path=source.path,
-            servers={"postgres": source.postgres_server, "bigquery": source.bigquery_server},
-        )
-        product_path = pipeline.dataform.product_contract
-        product_name = product_path.parent.name
-        locations[product_name] = ContractLocation(
-            name=product_name,
-            path=product_path,
-            servers={"bigquery": pipeline.dataform.product_server},
-        )
+        source, product = pipeline_contracts(load_pipeline(pipeline_name, root))
+        locations[source.name] = source
+        locations[product.name] = product
     return locations
 
 
@@ -181,8 +195,6 @@ def validate_repository(root: Path | None = None) -> dict[str, list[str]]:
     root = root or find_repo_root()
     pipelines = pipeline_names(root)
     policies = policy_names(root)
-    for name in pipelines:
-        load_pipeline(name, root)
     for name in policies:
         load_policy(name, root)
     contracts = contract_locations(root)

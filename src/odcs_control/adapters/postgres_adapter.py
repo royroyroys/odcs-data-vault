@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from typing import LiteralString, cast
 
 from odcs_control.domain.contracts import ColumnSchema, TableSchema, normalise_logical_type
 from odcs_control.settings import PipelineSettings, source_connection_url
@@ -42,9 +43,12 @@ def observe_selected_schema(pipeline: PipelineSettings) -> dict[str, TableSchema
 def execute_sql_script(connection_url: str, script: str) -> None:
     try:
         import psycopg
+        from psycopg import sql
     except ImportError as exc:
         raise RuntimeError(
             "Scenario execution requires the pipeline extra: uv sync --extra pipeline"
         ) from exc
+    # Scripts are read only from reviewed repository fixtures and scenarios.
+    trusted_script = cast(LiteralString, script)
     with psycopg.connect(connection_url, autocommit=True) as connection:
-        connection.execute(script)
+        connection.execute(sql.SQL(trusted_script))

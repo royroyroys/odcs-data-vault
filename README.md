@@ -1,6 +1,6 @@
 # ODCS Data Vault
 
-A reference architecture for contract-governed data delivery from PostgreSQL to a BigQuery Data Vault. The repository combines ODCS 3.2.0, datacontract-cli, dlt, Dataform, Terraform, NiceGUI and GitHub Actions.
+A reference architecture for contract-governed data delivery from PostgreSQL to a BigQuery Data Vault. The repository combines ODCS 3.2.0, datacontract-cli, dlt, Dataform, OpenTofu, NiceGUI and GitHub Actions.
 
 The central rule is that the reviewed ODCS contract is the agreement, while dlt's schema contract controls how an individual load responds to physical change. One must never silently regenerate the other.
 
@@ -8,15 +8,15 @@ The central rule is that the reviewed ODCS contract is the agreement, while dlt'
 
 This repository contains the initial working foundation:
 
-- A Typer CLI and NiceGUI entry point sharing the same application services.
+- A standard-library CLI and NiceGUI entry point sharing the same application services.
 - ODCS source and consumer-product contracts.
 - A local PostgreSQL fixture with selected and excluded tables.
 - Contract-to-source schema-drift models and controlled, strict and availability policies.
 - A dlt PostgreSQL-to-BigQuery pipeline definition.
 - A minimal Dataform Raw Vault and information mart.
-- Terraform for foundational GCP resources and an automation specification for GitHub Actions.
+- OpenTofu for foundational GCP resources and an automation specification for GitHub Actions.
 
-Local unit tests and static checks can run without GCP. Real BigQuery loads, Dataform executions and Terraform applies require a configured GCP project. They are not claimed to be verified until the GCP end-to-end workflow has passed.
+Local unit tests and static checks can run without GCP. Real BigQuery loads, Dataform executions and OpenTofu applies require a configured GCP project. They are not claimed to be verified until the GCP end-to-end workflow has passed.
 
 ## Architecture
 
@@ -49,9 +49,17 @@ The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer 
 | `tests/` | Unit, integration and GCP end-to-end tests |
 | `docs/automation.md` | Planned pull-request, deployment and scheduled-alignment automation |
 
+The `terraform/` path, `.tf` files and `terraform` configuration blocks remain Terraform-compatible because OpenTofu consumes the same HCL and state format. The committed provider lockfiles use the OpenTofu registry.
+
 ## Local setup
 
-Prerequisites: Python 3.11, uv, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
+Prerequisites: Python 3.15.2, uv 0.14.0 or a later 0.14 release, Docker and Node.js 26.15.1 LTS. A devcontainer is provided for browser-based development.
+
+The Python toolchain uses the Astral stack throughout: uv for interpreters, environments and dependencies, `uv_build` for packaging, Ruff for linting and formatting, and ty for type checking. Development tools are defined in uv's native `dependency-groups` and executed with `uv run`.
+
+The headless core has only two direct runtime libraries: Pydantic for validated settings and PyYAML for ODCS and repository configuration. The CLI uses `argparse` from the standard library. dlt and NiceGUI 4.2 remain separate extras. `make setup` installs Dataform CLI 3.2.1 from the npm manifest and datacontract-cli 1.3.0 as an isolated Python 3.15 uv tool. Upstream currently declares support through Python 3.14, so Python 3.15 is an intentional compatibility test rather than a claim of official support.
+
+Dependabot checks Python, npm, OpenTofu, GitHub Actions, Docker and devcontainer dependencies every Monday at 06:00 UTC. It opens reviewable update pull requests but never merges them automatically. The expanded configuration takes effect when it reaches the default branch. See `docs/automation.md`.
 
 ```bash
 make setup
@@ -113,9 +121,10 @@ odcs-control scenarios revert additive-attribute
 odcs-control scenarios run additive-attribute --policy controlled
 odcs-control scenarios reset
 
-# Run evidence and UI
+# Run evidence, local performance and UI
 odcs-control runs list
 odcs-control runs show RUN_ID
+odcs-control performance run
 odcs-control ui serve --port 8080
 ```
 
@@ -135,7 +144,7 @@ A dropped contracted field is detected by source metadata inspection. A business
 
 ## GCP deployment
 
-Terraform bootstrap creates the remote-state and GitHub identity foundations. Environment deployments create BigQuery datasets, artefact storage, service accounts and a Dataform repository. Cloud Run execution, hosted NiceGUI and Cloud SQL are later roadmap phases.
+OpenTofu bootstrap creates the remote-state and GitHub identity foundations. Environment deployments create BigQuery datasets, artefact storage, service accounts and a Dataform repository. Cloud Run execution, hosted NiceGUI and Cloud SQL are later roadmap phases.
 
 ```bash
 make infra-bootstrap
@@ -151,7 +160,7 @@ Do not run the destructive commands against a shared project without reviewing t
 
 - `scan`, `verify`, `lint`, `changelog` and `breaking` are read-only.
 - `ingest run`, `transform run` and `pipeline run` may change data-platform state.
-- Terraform alone owns GCP infrastructure.
+- OpenTofu alone owns GCP infrastructure.
 - Dataform declares dlt raw tables but does not own their physical ingestion schema.
 - Approved ODCS contracts change through pull requests, not through inference from a successful load.
 

@@ -2,16 +2,16 @@
 
 ## Current scope
 
-Terraform bootstrap and environment code creates foundational state, identity, project services, service accounts, BigQuery datasets, artefact storage and a Dataform repository. It has not been applied by the repository creation process.
+OpenTofu bootstrap and environment code creates foundational state, identity, project services, service accounts, BigQuery datasets, artefact storage and a Dataform repository. It has not been applied by the repository creation process.
 
 ## Bootstrap
 
 ```bash
 cp terraform/bootstrap/terraform.tfvars.example terraform/bootstrap/terraform.tfvars
 # Edit the non-secret values and review the deployment roles.
-terraform -chdir=terraform/bootstrap init
-terraform -chdir=terraform/bootstrap plan
-terraform -chdir=terraform/bootstrap apply
+tofu -chdir=terraform/bootstrap init
+tofu -chdir=terraform/bootstrap plan
+tofu -chdir=terraform/bootstrap apply
 ```
 
 Configure the environment backend using the bootstrap outputs.
@@ -30,7 +30,7 @@ The persistent environment keeps dataset names aligned with Dataform and ODCS: `
 
 ## Required follow-up
 
-- Apply and validate Terraform against a real project.
+- Apply and validate OpenTofu against a real project.
 - Confirm dlt BigQuery authentication using workload identity or application default credentials.
 - Configure the Dataform repository connection and runtime identity.
 - Add the Cloud Run runner, hosted UI and scheduler.

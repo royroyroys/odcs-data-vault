@@ -1,94 +1,351 @@
 from __future__ import annotations
 
+import argparse
+import json
 import os
 import shutil
-
-import typer
+import sys
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any
 
 from odcs_control import __version__
-from odcs_control.cli import (
-    config,
-    contracts,
-    drift,
-    ingest,
-    pipeline,
-    runs,
-    scenarios,
-    transform,
-    ui,
-    verify,
-)
-from odcs_control.cli.common import CliState, command_errors, emit
-from odcs_control.settings import load_pipeline, validate_repository
 
-app = typer.Typer(
-    name="odcs-control",
-    help="Coordinate ODCS contracts, dlt ingestion, Dataform and alignment checks.",
-    no_args_is_help=True,
-)
+if TYPE_CHECKING:
+    from odcs_control.adapters.datacontract_adapter import CommandResult
 
 
-@app.callback()
-def root(
-    ctx: typer.Context,
-    environment: str = typer.Option("local", "--env", help="Configuration environment."),
-    output_format: str = typer.Option("text", "--format", help="Output format: text or json."),
-) -> None:
-    if output_format not in {"text", "json"}:
-        raise typer.BadParameter("--format must be text or json")
-    ctx.obj = CliState(environment=environment, output_format=output_format)
+def _emit(args: argparse.Namespace, content: Any) -> None:
+    if args.output_format == "text" and isinstance(content, str):
+        print(content)
+    else:
+        print(json.dumps(content, indent=2, default=str))
 
 
-@app.command()
-def version() -> None:
-    typer.echo(__version__)
+def _emit_result(args: argparse.Namespace, result: CommandResult) -> None:
+    if args.output_format == "json":
+        _emit(
+            args,
+            {
+                "command": result.command,
+                "returncode": result.returncode,
+                "output": result.output,
+            },
+        )
+    else:
+        print(result.output)
 
 
-@app.command()
-@command_errors
-def doctor(ctx: typer.Context) -> None:
-    """Check configuration, credentials and available executables."""
-    state = ctx.ensure_object(CliState)
+def _finish_results(args: argparse.Namespace, results: Sequence[CommandResult]) -> int:
+    failed = False
+    for result in results:
+        _emit_result(args, result)
+        failed = failed or not result.succeeded
+    return 4 if failed else 0
+
+
+def _version(args: argparse.Namespace) -> int:
+    print(__version__)
+    return 0
+
+
+def _doctor(args: argparse.Namespace) -> int:
+    from odcs_control.settings import load_pipeline, validate_repository
+
     repository = validate_repository()
     pipeline = load_pipeline("retail_postgres")
     source_url = os.environ.get(pipeline.source.connection_url_env)
-    checks = {
-        "repository": "ok",
-        "source_url": "configured" if source_url else "missing",
-        "gcp_project": "configured" if os.environ.get("GCP_PROJECT_ID") else "not configured",
-    }
-    executables = {
-        name: shutil.which(name) or "not found"
-        for name in ("datacontract", "dlt", "npm", "terraform", "docker")
-    }
-    emit(
-        ctx,
+    _emit(
+        args,
         {
-            "environment": state.environment,
-            "checks": checks,
-            "executables": executables,
+            "environment": args.environment,
+            "checks": {
+                "repository": "ok",
+                "source_url": "configured" if source_url else "missing",
+                "gcp_project": (
+                    "configured" if os.environ.get("GCP_PROJECT_ID") else "not configured"
+                ),
+            },
+            "executables": {
+                name: shutil.which(name) or "not found"
+                for name in ("datacontract", "dlt", "npm", "tofu", "docker")
+            },
             "repository": repository,
         },
     )
+    return 0
 
 
-@app.command("config-validate", hidden=True)
-@command_errors
-def legacy_config_validate(ctx: typer.Context) -> None:
-    emit(ctx, validate_repository())
+def _config_validate(args: argparse.Namespace) -> int:
+    from odcs_control.settings import validate_repository
+
+    _emit(args, validate_repository())
+    return 0
 
 
-app.add_typer(config.app, name="config")
-app.add_typer(contracts.app, name="contracts")
-app.add_typer(drift.app, name="drift")
-app.add_typer(ingest.app, name="ingest")
-app.add_typer(transform.app, name="transform")
-app.add_typer(pipeline.app, name="pipeline")
-app.add_typer(verify.app, name="verify")
-app.add_typer(scenarios.app, name="scenarios")
-app.add_typer(runs.app, name="runs")
-app.add_typer(ui.app, name="ui")
+def _config_show(args: argparse.Namespace) -> int:
+    from odcs_control.settings import find_repo_root, validate_repository
+
+    root = find_repo_root()
+    _emit(args, {"root": str(root), **validate_repository(root)})
+    return 0
+
+
+def _contracts(args: argparse.Namespace) -> int:
+    from odcs_control.application.check_contracts import (
+        compare_contract,
+        lint_contracts,
+        test_contract,
+    )
+
+    if args.action == "lint":
+        results = lint_contracts(args.contract)
+    elif args.action == "test":
+        results = [test_contract(args.contract, args.server)]
+    else:
+        results = [compare_contract(args.contract, args.against, args.action == "breaking")]
+    return _finish_results(args, results)
+
+
+def _drift(args: argparse.Namespace) -> int:
+    if args.action == "explain":
+        from odcs_control.application.inspect_run import read_drift_report
+
+        _emit(args, read_drift_report(args.run_id, args.environment))
+        return 0
+
+    from odcs_control.application.plan_drift import plan_drift
+
+    plan = plan_drift(args.pipeline, args.environment, args.policy)
+    _emit(
+        args,
+        {
+            "run_id": plan.record.run_id,
+            "status": plan.record.status,
+            "blocked": plan.blocked,
+            "report": str(plan.report_path),
+            "decisions": [decision.as_dict() for decision in plan.decisions],
+        },
+    )
+    if plan.blocked:
+        return 4
+    return 3 if plan.review_required else 0
+
+
+def _ingest(args: argparse.Namespace) -> int:
+    from odcs_control.application.run_ingestion import run_ingestion
+
+    _emit(args, run_ingestion(args.pipeline, args.policy, args.environment))
+    return 0
+
+
+def _pipeline(args: argparse.Namespace) -> int:
+    from odcs_control.application.run_pipeline import run_pipeline
+
+    _emit(args, run_pipeline(args.pipeline, args.policy, args.environment))
+    return 0
+
+
+def _transform(args: argparse.Namespace) -> int:
+    from odcs_control.application.run_transformation import run_transformation
+
+    result = run_transformation("retail_postgres", compile_only=args.action == "compile")
+    _emit_result(args, result)
+    return 0 if result.succeeded else 5
+
+
+def _verify(args: argparse.Namespace) -> int:
+    from odcs_control.application.verify_alignment import (
+        verify_products,
+        verify_raw,
+        verify_source,
+    )
+
+    if args.action == "all":
+        results = [verify_source(args.pipeline)]
+        if results[-1].succeeded:
+            results.append(verify_raw(args.pipeline))
+        if results[-1].succeeded:
+            results.append(verify_products(args.pipeline))
+    else:
+        verify = {
+            "source": verify_source,
+            "raw": verify_raw,
+            "products": verify_products,
+        }[args.action]
+        results = [verify(args.pipeline)]
+    return _finish_results(args, results)
+
+
+def _scenarios(args: argparse.Namespace) -> int:
+    from odcs_control.application.run_scenario import (
+        apply_scenario,
+        reset_scenarios,
+        revert_scenario,
+        run_scenario,
+        scenario_names,
+    )
+
+    if args.action == "list":
+        result: Any = {"scenarios": scenario_names()}
+    elif args.action == "apply":
+        result = apply_scenario(args.name, args.environment)
+    elif args.action == "revert":
+        result = revert_scenario(args.name, args.environment)
+    elif args.action == "reset":
+        result = reset_scenarios(args.environment)
+    else:
+        result = run_scenario(args.name, args.policy, args.environment)
+    _emit(args, result)
+    return 1 if args.action == "run" and not result["passed"] else 0
+
+
+def _runs(args: argparse.Namespace) -> int:
+    from odcs_control.application.inspect_run import list_runs, show_run
+
+    content = (
+        {"runs": list_runs(args.environment)}
+        if args.action == "list"
+        else show_run(args.run_id, args.environment)
+    )
+    _emit(args, content)
+    return 0
+
+
+def _ui(args: argparse.Namespace) -> int:
+    try:
+        from odcs_control.ui.main import serve_dashboard
+    except ImportError as exc:
+        raise RuntimeError("NiceGUI requires the UI extra: uv sync --extra ui") from exc
+    serve_dashboard(args.environment, host=args.host, port=args.port)
+    return 0
+
+
+def _performance(args: argparse.Namespace) -> int:
+    from odcs_control.application.measure_performance import measure_performance
+
+    _emit(args, measure_performance(args.environment, args.repeat))
+    return 0
+
+
+def _command(
+    commands: Any,
+    name: str,
+    handler: Callable[[argparse.Namespace], int],
+    help_text: str,
+) -> argparse.ArgumentParser:
+    parser = commands.add_parser(name, help=help_text)
+    parser.set_defaults(handler=handler, parser=parser)
+    return parser
+
+
+def _group(commands: Any, name: str, help_text: str) -> Any:
+    parser = commands.add_parser(name, help=help_text)
+    parser.set_defaults(parser=parser)
+    return parser.add_subparsers(dest="action", metavar="ACTION")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="odcs-control",
+        description="Coordinate ODCS contracts, dlt ingestion, Dataform and alignment checks.",
+    )
+    parser.set_defaults(parser=parser)
+    parser.add_argument(
+        "--env", dest="environment", default="local", help="Configuration environment"
+    )
+    parser.add_argument(
+        "--format",
+        dest="output_format",
+        choices=("text", "json"),
+        default="text",
+        help="Output format",
+    )
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+    _command(commands, "version", _version, "Show the control-plane version")
+    _command(commands, "doctor", _doctor, "Check configuration, credentials and executables")
+    _command(commands, "config-validate", _config_validate, argparse.SUPPRESS)
+
+    group = _group(commands, "config", "Inspect repository configuration")
+    _command(group, "validate", _config_validate, "Validate repository configuration")
+    _command(group, "show", _config_show, "Show repository configuration")
+
+    group = _group(commands, "contracts", "Lint, test and compare ODCS contracts")
+    command = _command(group, "lint", _contracts, "Lint registered contracts")
+    command.add_argument("--contract")
+    for action in ("test", "changelog", "breaking"):
+        command = _command(group, action, _contracts, f"Run contract {action}")
+        command.add_argument("--contract", required=True)
+        if action == "test":
+            command.add_argument("--server", required=True)
+        else:
+            command.add_argument("--against", required=True)
+
+    group = _group(commands, "drift", "Inspect and explain schema drift")
+    command = _command(group, "scan", _drift, "Scan selected source tables")
+    command.add_argument("pipeline")
+    command.add_argument("--policy", default="controlled")
+    command = _command(group, "explain", _drift, "Show a drift report")
+    command.add_argument("run_id")
+
+    for name, handler, help_text in (
+        ("ingest", _ingest, "Run dlt ingestion"),
+        ("pipeline", _pipeline, "Run the coordinated pipeline"),
+    ):
+        group = _group(commands, name, help_text)
+        command = _command(group, "run", handler, help_text)
+        command.add_argument("pipeline")
+        command.add_argument("--policy", default="controlled")
+
+    group = _group(commands, "transform", "Compile or execute Dataform")
+    _command(group, "compile", _transform, "Compile Dataform")
+    _command(group, "run", _transform, "Execute Dataform")
+
+    group = _group(commands, "verify", "Verify source, raw and consumer contracts")
+    for action in ("source", "raw", "products", "all"):
+        command = _command(group, action, _verify, f"Verify {action} contracts")
+        command.add_argument("pipeline", nargs="?", default="retail_postgres")
+
+    group = _group(commands, "scenarios", "Run reversible local drift scenarios")
+    _command(group, "list", _scenarios, "List scenarios")
+    _command(group, "reset", _scenarios, "Reset all source scenarios")
+    for action in ("apply", "revert", "run"):
+        command = _command(group, action, _scenarios, f"{action.title()} a scenario")
+        command.add_argument("name")
+        if action == "run":
+            command.add_argument("--policy", default="controlled")
+
+    group = _group(commands, "runs", "Inspect local run evidence")
+    _command(group, "list", _runs, "List runs")
+    command = _command(group, "show", _runs, "Show a run")
+    command.add_argument("run_id")
+
+    group = _group(commands, "ui", "Serve the optional NiceGUI dashboard")
+    command = _command(group, "serve", _ui, "Serve the dashboard")
+    command.add_argument("--host", default="127.0.0.1")
+    command.add_argument("--port", type=int, default=8080)
+
+    group = _group(commands, "performance", "Measure local control-plane performance")
+    command = _command(group, "run", _performance, "Run the local performance smoke test")
+    command.add_argument("--repeat", type=int, default=12, help="Timing repetitions per check")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    handler = getattr(args, "handler", None)
+    if handler is None:
+        args.parser.print_help()
+        return 0
+    try:
+        return handler(args)
+    except (RuntimeError, ValueError, OSError, KeyError) as exc:
+        if isinstance(exc, KeyError):
+            message = f"Unknown configuration name: {exc.args[0]}"
+        else:
+            message = str(exc)
+        print(f"Error: {message}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
-    app()
+    raise SystemExit(main())

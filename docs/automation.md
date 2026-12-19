@@ -1,14 +1,20 @@
 # Automation specification
 
-The GitHub integration used for the initial repository build did not have permission to create `.github/workflows/*`. The following automation is specified for the follow-up implementation and is not represented as active CI.
+The GitHub integration used for the initial repository build did not have permission to create `.github/workflows/*`. The following CI and deployment automation is specified for the follow-up implementation and is not represented as active CI. Dependabot is configured separately and does not require workflow permission.
 
 ## Pull requests
 
-Run Python lint, formatting, mypy and unit tests; ODCS lint and compatibility checks; Postgres integration and scenario tests; Dataform compilation; Terraform formatting and validation; and NiceGUI import checks.
+Use `make setup` so CI installs the same isolated Python 3.15 datacontract compatibility-test tool and repository-local Dataform CLI. Upstream's declared datacontract support currently ends at Python 3.14, so CI failures on 3.15 must be reported as compatibility findings rather than hidden with an automatic downgrade. Run Python lint, formatting, ty and unit tests through uv; ODCS lint and compatibility checks; Postgres integration and scenario tests; Dataform compilation; OpenTofu formatting and validation; and NiceGUI import and page-response checks. Record the local performance smoke test as an artefact without applying a timing gate until representative CI baselines exist.
+
+## Dependency updates
+
+Dependabot checks for updates every Monday at 06:00 UTC. Coverage includes uv project dependencies, the isolated datacontract-cli requirement in `tooling/requirements.txt`, the npm manifest, GitHub Actions, OpenTofu bootstrap and both environment roots, the development Dockerfile and devcontainer features. GitHub's configuration still names this ecosystem `terraform`; it updates the provider declarations and lockfiles consumed by OpenTofu. Lockfile-based Python and npm transitive updates remain part of the separate lockfile follow-up.
+
+Update pull requests must be reviewed and tested before merging. There is no automatic merging, deployment, contract modification or warehouse mutation. The expanded schedule becomes active when `.github/dependabot.yml` reaches the default branch; the existing default-branch configuration remains in effect until then.
 
 ## Development deployment
 
-After main-branch changes and explicit enablement, authenticate with workload identity, apply the reviewed development Terraform configuration, configure Dataform and ODCS project names, run the pipeline, verify all contracts and upload run evidence.
+After main-branch changes and explicit enablement, authenticate with workload identity, apply the reviewed development OpenTofu configuration, configure Dataform and ODCS project names, run the pipeline, verify all contracts and upload run evidence.
 
 ## Ephemeral end-to-end tests
 

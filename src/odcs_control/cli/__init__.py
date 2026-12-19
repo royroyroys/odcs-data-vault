@@ -1,1 +1,1 @@
-"""Typer command-line interface."""
+"""Standard-library command-line interface."""

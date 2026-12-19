@@ -44,8 +44,8 @@ class DataContractAdapter:
                 command=("datacontract", *arguments),
                 returncode=127,
                 output=(
-                    "datacontract executable not found. Install the contracts extra with "
-                    "`uv sync --extra contracts`."
+                    "datacontract executable not found. Run `make setup` to install the "
+                    "isolated Python 3.15 uv tool."
                 ),
             )
         command = (self.executable, *arguments)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -76,7 +77,7 @@ def plan_drift(
     return DriftPlan(record=record, decisions=decisions, report_path=report_path)
 
 
-def _markdown_report(report: dict[str, object]) -> str:
+def _markdown_report(report: Mapping[str, object]) -> str:
     decisions = report["decisions"]
     assert isinstance(decisions, list)
     lines = [

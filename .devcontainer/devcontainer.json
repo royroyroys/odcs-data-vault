@@ -5,20 +5,23 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22.12.0"
+      "version": "26.15.1"
     },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
-    "ghcr.io/devcontainers/features/terraform:1": {},
+    "ghcr.io/devcontainers-extra/features/opentofu:1": {
+      "version": "1.13.12"
+    },
     "ghcr.io/devcontainers/features/gcloud-cli:1": {}
   },
-  "postCreateCommand": "uv sync --all-extras && npm install --global @dataform/cli@3.2.1",
+  "postCreateCommand": "make setup",
   "forwardPorts": [8080],
   "customizations": {
     "vscode": {
       "extensions": [
         "charliermarsh.ruff",
+        "astral-sh.ty",
         "ms-python.python",
-        "hashicorp.terraform"
+        "opentofu.vscode-opentofu"
       ]
     }
   }

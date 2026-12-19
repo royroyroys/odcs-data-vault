@@ -3,11 +3,12 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-.mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
 .venv/
+build/
+dist/
 
 # Local configuration and secrets
 .env
@@ -26,7 +27,7 @@ node_modules/
 dataform/node_modules/
 dataform/.dataform/
 
-# Terraform
+# OpenTofu state and plans
 .terraform/
 *.tfstate
 *.tfstate.backup

@@ -2,7 +2,7 @@
 
 ## Control plane
 
-`odcs-control` coordinates application services. Typer and NiceGUI are two entry points to the same use cases; neither owns the drift rules.
+`odcs-control` coordinates application services. The standard-library CLI and NiceGUI are two entry points to the same use cases; neither owns the drift rules.
 
 ```text
 CLI and NiceGUI
@@ -32,5 +32,5 @@ Postgres, dlt, datacontract-cli, Dataform, BigQuery and artefact adapters
 - dlt owns raw ingestion state and physical load behaviour.
 - Dataform owns transformation objects, not the dlt ingestion schema.
 - ODCS owns reviewed source and consumer agreements.
-- Terraform owns GCP infrastructure.
+- OpenTofu owns GCP infrastructure.
 - GitHub Actions is the intended CI and scheduling layer; workflow creation is tracked separately until repository workflow permission is available.

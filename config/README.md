@@ -6,4 +6,4 @@ Configuration is divided by responsibility:
 - `pipelines/` contains source selection, contract paths and destination settings.
 - `policies/` contains dlt schema-contract behaviour and drift decisions.
 
-Secrets are never stored in these files. Environment files name the environment variables that provide credentials.
+Secrets are never stored here. Use environment variables locally and ADC or workload identity for Google Cloud.

@@ -9,6 +9,7 @@ body:
       options:
         - retail_source
         - customer_orders
+        - sandbox_retail
     validations:
       required: true
   - type: textarea

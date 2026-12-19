@@ -4,7 +4,7 @@ UV_RUN ?= uv run
 DATAFORM ?= $(CURDIR)/node_modules/.bin/dataform
 TOFU ?= tofu
 
-.PHONY: help setup source-up source-down source-reset check test test-integration test-e2e performance demo ui \
+.PHONY: help setup source-up source-down source-reset check test test-integration demo ui \
 	up down demo-pass demo-fail docs-export \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
@@ -43,12 +43,6 @@ test: ## Run unit tests
 
 test-integration: ## Run tests against the local PostgreSQL fixture
 	uv run pytest tests/integration -m integration
-
-test-e2e: ## Run tests against an existing GCP environment
-	ODCS_RUN_GCP_E2E=true ODCS_GCP_ENV=$(ENV) uv run pytest tests/e2e -m gcp
-
-performance: ## Record local control-plane performance evidence
-	$(UV_RUN) odcs-control performance run
 
 demo: ## Run the complete pipeline against the selected environment
 	$(UV_RUN) odcs-control --env $(ENV) pipeline run retail_postgres --policy $(POLICY)

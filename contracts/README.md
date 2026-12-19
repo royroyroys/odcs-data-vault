@@ -1,6 +1,6 @@
 # ODCS contracts
 
-`contract.odcs.yaml` is the current working contract. Files under `releases/` are immutable snapshots and must not be edited in place.
+Each directory contains the current `contract.odcs.yaml` and, for curated contracts, its changelog.
 
 Three contracts are registered:
 

@@ -23,4 +23,12 @@ resource "google_bigquery_table" "landing" {
   labels              = merge(local.labels, each.value.labels)
   schema              = jsonencode(each.value.schema)
   deletion_protection = !var.sandbox_mode
+
+  # OpenTofu creates the table from the compiled contract; dlt then owns
+  # physical schema evolution (it appends _dlt_load_id, _dlt_id and any
+  # contract-approved new columns). Without this, a second `make up` would
+  # diff against dlt's evolved schema and try to revert it.
+  lifecycle {
+    ignore_changes = [schema]
+  }
 }

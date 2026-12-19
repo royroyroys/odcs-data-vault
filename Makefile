@@ -13,7 +13,7 @@ setup: ## Install Python and Dataform development dependencies
 	npm install --global @dataform/cli@3.2.1
 
 source-up: ## Start the synthetic PostgreSQL source
-	docker compose up -d postgres
+	docker compose up -d --wait postgres
 
 source-down: ## Stop the local source database
 	docker compose down

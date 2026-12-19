@@ -11,10 +11,10 @@ This repository contains the initial working foundation:
 - A Typer CLI and NiceGUI entry point sharing the same application services.
 - ODCS source and consumer-product contracts.
 - A local PostgreSQL fixture with selected and excluded tables.
-- Three-way schema-drift models and controlled, strict and availability policies.
+- Contract-to-source schema-drift models and controlled, strict and availability policies.
 - A dlt PostgreSQL-to-BigQuery pipeline definition.
 - A minimal Dataform Raw Vault and information mart.
-- Terraform for foundational GCP resources and GitHub Actions for automation.
+- Terraform for foundational GCP resources and an automation specification for GitHub Actions.
 
 Local unit tests and static checks can run without GCP. Real BigQuery loads, Dataform executions and Terraform applies require a configured GCP project. They are not claimed to be verified until the GCP end-to-end workflow has passed.
 
@@ -45,17 +45,18 @@ The `odcs-control` CLI coordinates these steps. NiceGUI is an optional observer 
 | `dataform/` | Dataform declarations, Data Vault models and assertions |
 | `terraform/` | GCP bootstrap, reusable modules and environments |
 | `fixtures/` | Synthetic PostgreSQL schema and data |
-| `scenarios/` | Reversible schema, quality and freshness demonstrations |
-| `tests/` | Unit, integration, GCP end-to-end and UI tests |
-| `.github/workflows/` | Pull-request, deployment and scheduled-alignment automation |
+| `scenarios/` | Reversible schema-drift demonstrations |
+| `tests/` | Unit, integration and GCP end-to-end tests |
+| `docs/automation.md` | Planned pull-request, deployment and scheduled-alignment automation |
 
 ## Local setup
 
-Prerequisites: Python 3.11, uv, Docker and Node.js. A devcontainer is provided for browser-based development.
+Prerequisites: Python 3.11, uv, Docker and Node.js 22.12 or newer. A devcontainer is provided for browser-based development.
 
 ```bash
 make setup
 cp .env.example .env
+set -a; . ./.env; set +a
 make source-up
 uv run odcs-control doctor
 uv run odcs-control config validate
@@ -144,7 +145,7 @@ make infra-apply ENV=dev
 make infra-destroy ENV=dev
 ```
 
-Do not run the destructive commands against a shared project without reviewing the plan. GitHub deployment and scheduled workflows remain disabled until `GCP_DEPLOY_ENABLED` is explicitly set to `true` and the required workload-identity settings are configured.
+Do not run the destructive commands against a shared project without reviewing the plan. GitHub Actions workflow files still need to be added by a connection with the `workflow` permission. Once added, deployment and scheduled workflows should remain disabled until `GCP_DEPLOY_ENABLED` is explicitly set to `true` and the required workload-identity settings are configured. See `docs/automation.md`.
 
 ## Governance
 

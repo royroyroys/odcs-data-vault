@@ -1,0 +1,6 @@
+name: removed-attribute
+description: A contracted, non-key customer attribute disappears.
+expected_actions:
+  controlled: block
+  strict: block
+  availability: block

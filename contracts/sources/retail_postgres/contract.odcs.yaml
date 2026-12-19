@@ -1,0 +1,89 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: 81f0ca65-07ca-4c72-a7c1-5cf50da4a240
+name: retail_source
+version: 1.0.0
+status: active
+domain: retail
+description: Selected retail source tables approved for raw BigQuery ingestion.
+tags:
+  - showcase
+  - postgres
+  - bigquery
+servers:
+  - server: postgres
+    type: postgres
+    host: localhost
+    port: 5432
+    database: retail_source
+    schema: retail
+  - server: bigquery
+    type: bigquery
+    project: your-gcp-project
+    dataset: retail_raw
+schema:
+  - name: customers
+    logicalType: object
+    physicalType: table
+    description: Customer records approved for ingestion.
+    quality:
+      - metric: rowCount
+        mustBeGreaterThan: 0
+    properties:
+      - name: customer_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+        description: Stable customer business key.
+      - name: email
+        logicalType: string
+        required: true
+        classification: restricted
+        logicalTypeOptions:
+          format: email
+          maxLength: 320
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions:
+          timezone: true
+  - name: orders
+    logicalType: object
+    physicalType: table
+    description: Order headers approved for ingestion.
+    quality:
+      - metric: rowCount
+        mustBeGreaterThan: 0
+    properties:
+      - name: order_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+      - name: customer_id
+        logicalType: integer
+        required: true
+      - name: order_status
+        logicalType: string
+        required: true
+        enum:
+          - value: pending
+          - value: processing
+          - value: shipped
+          - value: cancelled
+      - name: order_total
+        logicalType: number
+        required: true
+        logicalTypeOptions:
+          minimum: 0
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions:
+          timezone: true
+slaProperties:
+  - id: orders_freshness
+    property: freshness
+    value: 24
+    unit: h
+    element: orders.updated_at
+    driver: analytics

@@ -1,0 +1,6 @@
+name: additive-attribute
+description: A nullable, uncontracted customer attribute appears at the source.
+expected_actions:
+  controlled: review
+  strict: block
+  availability: discard

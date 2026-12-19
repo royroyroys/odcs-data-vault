@@ -1,0 +1,6 @@
+name: incompatible-type
+description: A contracted string attribute changes to an integer.
+expected_actions:
+  controlled: block
+  strict: block
+  availability: block

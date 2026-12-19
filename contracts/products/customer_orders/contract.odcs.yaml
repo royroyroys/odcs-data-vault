@@ -1,0 +1,57 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: 1fb5ed54-4db5-4a4c-8a2c-a4f07b06eb5a
+name: customer_orders
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: customer_orders
+description: Current customer order information for retail analytics.
+tags:
+  - showcase
+  - dataform
+  - information-mart
+servers:
+  - server: bigquery
+    type: bigquery
+    project: your-gcp-project
+    dataset: information_marts
+schema:
+  - name: customer_orders
+    logicalType: object
+    physicalType: table
+    quality:
+      - metric: rowCount
+        mustBeGreaterThan: 0
+    properties:
+      - name: order_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+      - name: customer_id
+        logicalType: integer
+        required: true
+      - name: email
+        logicalType: string
+        required: true
+        classification: restricted
+      - name: order_status
+        logicalType: string
+        required: true
+      - name: order_total
+        logicalType: number
+        required: true
+        logicalTypeOptions:
+          minimum: 0
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions:
+          timezone: true
+slaProperties:
+  - id: customer_orders_freshness
+    property: freshness
+    value: 24
+    unit: h
+    element: customer_orders.updated_at
+    driver: analytics

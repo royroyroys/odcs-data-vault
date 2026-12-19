@@ -1,0 +1,6 @@
+name: business-key-change
+description: A contracted customer business key is renamed.
+expected_actions:
+  controlled: block
+  strict: block
+  availability: block

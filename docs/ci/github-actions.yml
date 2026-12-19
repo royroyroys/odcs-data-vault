@@ -17,6 +17,20 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: retail_source
+          POSTGRES_USER: retail
+          POSTGRES_PASSWORD: retail
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U retail -d retail_source"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +60,17 @@ jobs:
       - name: Compiled artefacts are fresh
         run: uv run odcs-control contracts compile --check
 
+      - name: Contract compatibility
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_BRANCH"
+          for contract in retail_source customer_orders sandbox_retail; do
+            uv run odcs-control contracts changelog --contract "$contract" --against "origin/$BASE_BRANCH"
+            uv run odcs-control contracts breaking --contract "$contract" --against "origin/$BASE_BRANCH"
+          done
+
       - name: Ruff
         run: |
           uv run ruff check .
@@ -56,6 +81,19 @@ jobs:
 
       - name: Unit tests
         run: uv run pytest tests/unit
+
+      - name: PostgreSQL integration and source contract tests
+        env:
+          RETAIL_POSTGRES_URL: postgresql://retail:retail@localhost:5432/retail_source
+          DATACONTRACT_POSTGRES_USERNAME: retail
+          DATACONTRACT_POSTGRES_PASSWORD: retail
+          DATACONTRACT_POSTGRES_HOST: localhost
+          DATACONTRACT_POSTGRES_PORT: 5432
+          DATACONTRACT_POSTGRES_DATABASE: retail_source
+          DATACONTRACT_POSTGRES_SCHEMA: retail
+        run: |
+          uv run pytest tests/integration -m integration
+          uv run odcs-control contracts test --contract retail_source --server postgres
 
       - name: Dataform compile
         run: cd dataform && ../node_modules/.bin/dataform compile

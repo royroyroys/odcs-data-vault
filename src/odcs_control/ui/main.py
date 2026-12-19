@@ -49,13 +49,14 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
                         "label": "Current ODCS file",
                         "field": "path",
                         "align": "left",
+                        "classes": "break-all",
                     },
                 ],
                 rows=[
                     {"name": name, "path": location.path.relative_to(root).as_posix()}
                     for name, location in contracts.items()
                 ],
-            ).classes("w-full")
+            ).classes("w-full").props("wrap-cells")
 
             ui.label("Recent runs").classes("text-lg font-medium")
             runs = list_runs(environment_name)

@@ -18,6 +18,8 @@ dependencies = [
 [project.optional-dependencies]
 pipeline = [
   "dlt[bigquery]>=1.33,<2",
+  "meteorjson[orjson]>=3.13.0,<4",
+  "psutil>=7,<8",
   "psycopg[binary]>=3.3,<4",
   "SQLAlchemy>=2.1,<3",
 ]
@@ -38,6 +40,8 @@ dev = [
 [tool.uv]
 required-version = ">=0.14.0,<0.15"
 default-groups = ["dev"]
+# dlt still declares orjson; route imports to the temporary maintained fork.
+exclude-dependencies = ["orjson"]
 
 [tool.uv.build-backend]
 module-name = "odcs_control"

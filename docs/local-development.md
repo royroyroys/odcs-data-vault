@@ -42,6 +42,12 @@ For the headless core, use `uv sync --no-dev`. Its direct runtime libraries are 
 
 `make setup` also installs the repository-local Dataform CLI through npm and datacontract-cli as an isolated uv tool. Keeping npm dependencies outside `dataform/` preserves Dataform's isolated-core layout. The pinned datacontract-cli 1.3.0 release declares Python 3.10 to 3.14 support, so Python 3.15 is an intentional compatibility test. Contract lint and same-revision compatibility checks run offline; source and BigQuery contract tests require configured services.
 
+## Dependency security
+
+The pipeline extra temporarily routes dlt's `orjson` imports to `meteorjson` and excludes the vulnerable `orjson` package, following the [upstream migration guidance](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/). Retest this compatibility path on dlt updates and reassess it before the fork's stated support ends on 31 May 2027.
+
+Dataform 3.2.1 currently resolves to five moderate transitive npm findings. The offered `npm audit fix --force` downgrades Dataform to 3.0.70 and is intentionally not used.
+
 ## Dependency updates
 
 Dependabot checks every Monday at 06:00 UTC for:

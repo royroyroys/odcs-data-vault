@@ -1,0 +1,26 @@
+[
+  {
+    "customer_id": 1001,
+    "email": "ada@example.com",
+    "full_name": "Ada Lovelace",
+    "loyalty_tier": "gold",
+    "legacy_segment": null,
+    "created_at": "2026-01-05T09:30:00Z"
+  },
+  {
+    "customer_id": 1002,
+    "email": "grace@example.com",
+    "full_name": "Grace Hopper",
+    "loyalty_tier": "silver",
+    "legacy_segment": null,
+    "created_at": "2026-01-07T14:15:00Z"
+  },
+  {
+    "customer_id": 1003,
+    "email": "katherine@example.com",
+    "full_name": "Katherine Johnson",
+    "loyalty_tier": "bronze",
+    "legacy_segment": null,
+    "created_at": "2026-01-09T11:45:00Z"
+  }
+]

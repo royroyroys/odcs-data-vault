@@ -1,26 +1,43 @@
-# Demo guide
+# What if checkout changes?
 
-## Local drift walkthrough
+Patchwork Co.'s Digital Commerce team adds a loyalty tier. Can Data Platform keep loading sales without promising a new column to Finance & Merchandising?
 
-1. Run `odcs-control config validate` and show the three registered contracts: two curated boundaries and one portable sandbox contract.
-2. Run `make docs-export` and open the static contract catalog.
-3. Run `odcs-control drift scan retail_postgres` against the aligned source.
-4. Run `additive-attribute` with `controlled`. Show that physical acceptance creates a review item rather than silently changing the ODCS contract.
-5. Repeat with `strict` and show the blocked decision.
-6. Run `incompatible-type` and explain why dlt variant columns are not a governance decision.
-7. Run `business-key-change` and show the architectural-review flag.
-8. Inspect `.artifacts/runs`, then open the same run history in NiceGUI with `make ui`.
+## Start the disposable source
 
-During development, prefix `odcs-control` commands with `uv run`. Automated scenario runs revert their SQL changes.
+Use [uv and Docker Compose](local-development.md#prerequisites) from the repository root. This exercise changes only the synthetic PostgreSQL fixture; use a fresh shell and keep port 5432 free.
 
-## GCP showcase
+```bash
+uv sync --extra pipeline
+set -a; . ./.env.example; set +a
+make source-up
+uv run odcs-control drift scan retail_postgres
+```
 
-Use the [sandbox quickstart](../README.md#2-disposable-gcp-sandbox):
+Expect `decisions: []`: the selected tables match the [source contract](../contracts/sources/retail_postgres/contract.odcs.yaml).
 
-1. Apply the quickstart and inspect the contract-generated landing tables.
-2. Run the green path and inspect the generated Dataform graph and incremental Data Vault objects.
-3. Re-run it, optionally after changing one source field, to show append-only landing and satellite history.
-4. Run the red path and show that the contract gate stops before Dataform.
-5. Destroy the quickstart resources and confirm cleanup.
+## Compare decisions
 
-The live GCP sequence is not yet verified. Do not present expected behaviour as recorded evidence until that run has completed successfully.
+```bash
+uv run odcs-control scenarios run additive-attribute --policy controlled
+uv run odcs-control scenarios run additive-attribute --policy strict
+uv run odcs-control scenarios run business-key-change
+```
+
+| Checkout change | `actual_actions` | Why |
+| --- | --- | --- |
+| Add `loyalty_tier` under `controlled` | `review` | Landing can accept it. The [mart](../dataform/definitions/information_marts/customer_orders.sqlx) still selects only approved fields. |
+| Same change under `strict` | `block` | The new field needs approval before loading. |
+| Rename `customer_id` under `controlled` | `block`, `review` | The old key disappears and a new field appears. Orders could lose their connection to customer history. |
+
+`passed: true` means the scenario got the expected decision, **not** that a load ran. Each `run` reverts its SQL change. Neither the scenario nor the [policy](drift-policies.md) rewrites ODCS.
+
+## Inspect and clean up
+
+Open **Recent runs** in `make ui`, or replace `RUN_ID` with a `drift_run_id`:
+
+```bash
+uv run odcs-control drift explain RUN_ID
+make source-down
+```
+
+In the last report, look for `yes` in the **Review** column for `customer_id`. [Changing that key](contract-governance.md#change-process) requires a plan for existing links and history.

@@ -4,7 +4,7 @@ UV_RUN ?= uv run
 DATAFORM ?= $(CURDIR)/node_modules/.bin/dataform
 TOFU ?= tofu
 
-.PHONY: help setup source-up source-down source-reset check test test-integration demo ui \
+.PHONY: help setup source-up source-down source-reset check test test-integration preview demo ui \
 	up down demo-pass demo-fail docs-export \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
@@ -44,11 +44,14 @@ test: ## Run unit tests
 test-integration: ## Run tests against the local PostgreSQL fixture
 	uv run pytest tests/integration -m integration
 
+preview: ## Compare sample batches and see the vault plan without Docker or GCP
+	@$(UV_RUN) --no-dev odcs-control sandbox preview
+
 demo: ## Run the complete pipeline against the selected environment
 	$(UV_RUN) odcs-control --env $(ENV) pipeline run retail_postgres --policy $(POLICY)
 
-ui: ## Start NiceGUI against the selected environment
-	$(UV_RUN) odcs-control --env $(ENV) ui serve --port 8080
+ui: ## Try the interactive preview and inspect local runs at http://127.0.0.1:8080
+	$(UV_RUN) --no-dev --extra ui odcs-control --env $(ENV) ui serve --port 8080
 
 up: ## Compile contracts and create the sandbox GCP environment (uses your ADC)
 	uv run odcs-control contracts compile

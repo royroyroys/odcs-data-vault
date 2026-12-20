@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 from odcs_control.application.inspect_run import list_runs
+from odcs_control.application.preview import load_samples, preview_violations
 from odcs_control.settings import (
     contract_locations,
     find_repo_root,
@@ -25,22 +27,21 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
     @ui.page("/")
     def overview() -> None:
         ui.colors(primary="#155e75")
+        ui.query("body").classes("bg-slate-50 text-slate-900")
         with ui.header().classes("items-center justify-between"):
             ui.label("ODCS Data Vault").classes("text-xl font-semibold")
-            ui.badge(environment.name, color="slate")
-        with ui.column().classes("w-full max-w-7xl mx-auto p-6 gap-6"):
-            ui.label("Contract and pipeline control centre").classes("text-2xl font-medium")
+            ui.badge(environment.name, color="white", text_color="primary")
+        with ui.column().classes("w-full max-w-6xl mx-auto sm:p-6 gap-5"):
+            try:
+                _preview(ui)
+            except (OSError, ValueError) as exc:
+                ui.label(f"Sample preview unavailable: {exc}").classes("text-red-800")
+
+            ui.label("Workspace").classes("text-xl font-semibold")
             ui.label(
-                "Read-only foundation view. Use the same application services through "
-                "odcs-control for ingestion, scenarios and deployment."
+                f"Pipeline: {', '.join(repository['pipelines'])}  |  "
+                f"Policies: {', '.join(repository['policies'])}"
             ).classes("text-slate-600")
-
-            with ui.row().classes("gap-4 flex-wrap"):
-                _metric(ui, "Pipelines", len(repository["pipelines"]))
-                _metric(ui, "Policies", len(repository["policies"]))
-                _metric(ui, "Contracts", len(repository["contracts"]))
-
-            ui.label("Registered contracts").classes("text-lg font-medium")
             ui.table(
                 columns=[
                     {"name": "name", "label": "Contract", "field": "name", "align": "left"},
@@ -60,6 +61,11 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
 
             ui.label("Recent runs").classes("text-lg font-medium")
             runs = list_runs(environment_name)
+            if not runs:
+                ui.label("No recorded runs. Sample previews are not saved.").classes(
+                    "text-slate-600"
+                )
+                return
             ui.table(
                 columns=[
                     {"name": "run_id", "label": "Run ID", "field": "run_id", "align": "left"},
@@ -74,7 +80,79 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
     ui.run(host=host, port=port, title="ODCS Data Vault", reload=False, show=False)
 
 
-def _metric(ui: Any, label: str, value: int) -> None:
-    with ui.card().classes("min-w-40"):
-        ui.label(str(value)).classes("text-3xl font-semibold")
-        ui.label(label).classes("text-slate-600")
+def _preview(ui: Any) -> None:
+    contract, samples = load_samples()
+    batches = deepcopy(samples)
+    columns = {
+        (table.name, column.name): column for table in contract.tables for column in table.columns
+    }
+    ui.label(f"LOCAL PREVIEW  /  {contract.name}").classes("font-mono text-cyan-800")
+    ui.label("Would this batch reach the vault?").classes("text-3xl font-semibold")
+    if contract.purpose:
+        ui.label(contract.purpose).classes("text-base text-slate-600")
+
+    @ui.refreshable
+    def check() -> None:
+        rows = batches[selector.value]
+        issues = preview_violations(contract, rows)
+        with ui.row().classes("items-center").props("aria-live=polite"):
+            if issues:
+                ui.badge("STOP", color="red-8")
+                ui.label("Fix the highlighted values").classes("font-semibold")
+            else:
+                ui.badge("PASS", color="teal-8")
+                ui.label("All preview rules met").classes("font-semibold")
+            ui.label(" / ".join(f"{name}: {len(data)}" for name, data in rows.items()))
+        if not issues:
+            for (table, field), column in columns.items():
+                if column.allowed_values or column.minimum is not None:
+                    with ui.column().classes("gap-1"):
+                        ui.label(f"{table}.{field}").classes("font-mono text-teal-800")
+                        ui.label(", ".join(str(row.get(field)) for row in rows[table]))
+            return
+        for issue in issues:
+            row = rows[issue.table][issue.index]
+            label = f"{issue.table} ({issue.key}) / {issue.field}"
+            column = columns[issue.table, issue.field]
+            editor = ui.number if column.type in {"INT64", "NUMERIC"} else ui.input
+            with ui.column().classes("w-full gap-1"):
+                editor(label).bind_value(row, issue.field).props("outlined").classes("w-full")
+                ui.label(f"Expected {issue.expected}").classes("text-red-800")
+        ui.button("Recheck batch", on_click=check.refresh).props("no-caps unelevated")
+
+    def reset() -> None:
+        batches[selector.value] = deepcopy(samples[selector.value])
+        check.refresh()
+
+    with ui.grid().classes("w-full grid-cols-1 md:grid-cols-2 gap-5"):
+        with ui.card().classes("w-full p-5 gap-4").props("flat bordered"):
+            with ui.row().classes("w-full items-center justify-between"):
+                selector = ui.toggle(
+                    {"green": "Green sample", "red": "Red sample"},
+                    value="red",
+                    on_change=check.refresh,
+                ).props("no-caps")
+                ui.button("Reset", on_click=reset).props("flat no-caps")
+            check()
+            ui.label("Required fields, enums and minimums only. Edits stay on this page.").classes(
+                "text-sm text-slate-600 mt-auto"
+            )
+        with ui.card().classes("w-full p-5 gap-4").props("flat bordered"):
+            ui.label("Warehouse plan").classes("text-xl font-semibold")
+            for table in contract.tables:
+                ui.separator()
+                ui.label(f"{table.name} / {', '.join(table.business_keys)}").classes(
+                    "font-mono text-cyan-800"
+                )
+                for role, target in (
+                    ("Identity", table.dv_hub),
+                    ("History", table.dv_satellite),
+                    ("Relationship", table.dv_link),
+                ):
+                    if target:
+                        with ui.row().classes("w-full items-center"):
+                            ui.label(role).classes("w-24 text-slate-600")
+                            ui.label(target).classes("font-mono")
+            ui.label("ODCS defines the tables. This preview writes no data.").classes(
+                "text-sm text-slate-600 mt-auto"
+            )

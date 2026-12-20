@@ -2,12 +2,15 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 3fcf7cd7-1a11-404e-9425-aa3414087c19
 name: sandbox_retail
-version: 1.1.0
+version: 1.1.1
 status: active
 domain: sandbox
 description:
-  purpose: Showcase ODCS v3.2.0 features on synthetic customers and orders for the generic quickstart.
-  usage: Use with the terraform/examples/quickstart sandbox, sample_data payloads and generated Dataform models. Not a consumer mart.
+  purpose: Patchwork Co. stops orders with unknown statuses or negative totals before they reach the Data Vault.
+  usage: Synthetic batches for the standalone sandbox, not the customer_orders mart.
+team:
+  name: Data Platform
+  description: Owns the control plane and Data Vault at Patchwork Co.
 tags:
   - showcase
   - sandbox
@@ -102,7 +105,7 @@ schema:
     physicalType: table
     description: Synthetic order headers for the sandbox landing area.
     context:
-      instructions: order_total is always expressed in whole major currency units and must never be negative.
+      instructions: Patchwork Co. records sales in major currency units including cents. A refund is not a negative sale.
       verifiedStatements:
         - question: Which order statuses are allowed?
           answer: Only the enumerated pending, processing, shipped and cancelled values.

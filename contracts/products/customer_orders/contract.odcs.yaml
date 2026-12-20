@@ -2,12 +2,15 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 1fb5ed54-4db5-4a4c-8a2c-a4f07b06eb5a
 name: customer_orders
-version: 1.0.0
+version: 1.0.1
 status: active
 domain: retail
 description:
-  purpose: Current customer order information for retail analytics.
-  usage: Use as the consumer-facing information mart produced by Dataform.
+  purpose: One current row per Patchwork Co. order for Finance & Merchandising.
+  usage: Compare order totals by fulfilment status. Exclude cancelled orders from sales figures.
+team:
+  name: Data Platform
+  description: Publishes the customer_orders mart from Patchwork Co.'s Data Vault.
 tags:
   - showcase
   - dataform
@@ -21,6 +24,8 @@ schema:
   - name: customer_orders
     logicalType: object
     physicalType: table
+    context:
+      instructions: Group by order_id, not email. A Patchwork Co. customer can place several orders.
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0

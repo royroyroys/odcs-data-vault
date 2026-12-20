@@ -1,42 +1,34 @@
 # Architecture
 
-## Control plane
+## From checkout to a report
 
-`odcs-control` coordinates application services. The standard-library CLI and NiceGUI call the same use cases; neither owns the drift rules.
+Patchwork Co. has two contracts in its curated pipeline. Digital Commerce agrees on what leaves checkout. Data Platform agrees on what Finance & Merchandising get in `customer_orders`.
 
-```text
-CLI and NiceGUI
-      |
-      v
-Application use cases
-      |
-      v
-Drift, policy and contract-compilation domain logic
-      |
-      v
-PostgreSQL, dlt, datacontract-cli, Dataform, BigQuery and artefact adapters
+```mermaid
+flowchart TD
+    checkout["PostgreSQL checkout"] --> drift{"Source schema matches<br/>or policy allows change?"}
+    drift -->|No| blocked["Stop before ingestion"]
+    drift -->|Yes| landing["dlt appends to BigQuery retail_raw"]
+    landing --> raw{"Raw data meets retail_source?"}
+    raw -->|No| stop["Keep landing rows; skip Dataform"]
+    raw -->|Yes| vault["Dataform builds the vault and customer_orders"]
+    vault --> product["Test the customer_orders contract"]
 ```
 
-The compiler parses the official ODCS model and deterministically produces Dataform metadata and quickstart OpenTofu variables. Only the Dataform metadata is committed.
+A new `loyalty_tier` can land without appearing in a report. [Staging](../dataform/definitions/staging/stg_customers.sqlx) selects columns explicitly. A renamed `customer_id`, on the other hand, could break the [link between customers and orders](../dataform/definitions/raw_vault/links/link_customer_order.sqlx).
 
-## Curated retail pipeline
+The [pipeline](../src/odcs_control/application/run_pipeline.py) records evidence under `.artifacts/runs`. The final check runs **after** the mart is built; a failure does not roll it back. To test the PostgreSQL data itself, run `uv run odcs-control verify source` separately.
 
-1. PostgreSQL exposes selected source tables.
-2. A source drift scan compares approved ODCS objects with observed metadata.
-3. datacontract-cli tests source schema, quality and supported service levels.
-4. dlt appends selected resources to the `retail_raw` BigQuery dataset using the selected schema policy.
-5. Dataform declares raw tables and builds staging, hubs, links, satellites, assertions and the `customer_orders` mart.
-6. The product contract is tested against the information mart.
-7. JSON and Markdown evidence is written under `.artifacts/runs`.
+## How one sandbox contract builds a vault
 
-## Portable sandbox
+The [showcase](../contracts/showcase/sandbox_retail/contract.odcs.yaml) uses JSON instead of PostgreSQL. Run `uv run odcs-control contracts compile` to see the two generated artefacts. For `orders`:
 
-The showcase contract compiles into generated Dataform staging, hub, satellite, link and assertion models. The sandbox runner appends JSON payloads, tests the BigQuery contract and runs only those generated actions. A failed contract gate stops before Dataform.
+| ODCS says | Warehouse effect |
+| --- | --- |
+| `order_total` is a required number | OpenTofu creates a `NUMERIC` column from `terraform/examples/quickstart/generated_contracts.auto.tfvars.json`. |
+| `order_id` is the primary key | [Dataform metadata](../dataform/includes/contracts.json) identifies the business key for `hub_order`. |
+| `dv.satellite` and `dv.link` name targets | [Generated models](../dataform/definitions/generated/sandbox.js) track order details and associate orders with customers. |
 
-## Ownership
+Only Dataform metadata is committed. OpenTofu creates the tables, then ignores schema changes so it does not undo dlt's physical column evolution. Neither tool edits the agreement. The [live sandbox](gcp-deployment.md#disposable-sandbox) tests landing before running the generated models.
 
-- ODCS defines reviewed source, sandbox and consumer agreements.
-- dlt owns raw ingestion state and physical schema evolution.
-- Dataform owns transformation objects, not the dlt ingestion schema.
-- OpenTofu owns GCP infrastructure. Quickstart landing tables ignore later schema changes so OpenTofu does not revert dlt's columns.
-- GitHub Actions is the intended CI and scheduling layer. See [automation](automation.md) for its current status.
+The CLI and NiceGUI share the same [application services](../src/odcs_control/application/). The same control plane can protect a batch ID in manufacturing, a shipment ID in logistics or an account ID in financial services. Each domain supplies its own contracts, sample rows and reporting logic.

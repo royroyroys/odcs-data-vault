@@ -1,22 +1,37 @@
 # GCP deployment
 
-Offline compilation and validation pass, but no complete live GCP deployment is claimed yet. Prove the sandbox and recovery paths in a disposable project before presenting the repository as production-ready.
+**Live deployment and recovery are unverified.** Use a disposable project, review every plan and set a budget alert. [Free usage allowances](https://cloud.google.com/bigquery/pricing#free-usage-tier) are not a spending cap.
 
 ## Disposable sandbox
 
-Follow the [sandbox quickstart](../README.md#2-disposable-gcp-sandbox) for the command sequence.
+Complete the [full setup](local-development.md#full-setup) and install the Google Cloud CLI. The samples have fixed dates: set `updated_at` in both [green](../sample_data/green/orders.json) and [red](../sample_data/red/orders.json) orders to recent UTC timestamps before loading, or the 24-hour freshness check can fail independently of the sale values.
+
+```bash
+gcloud auth application-default login
+export GCP_PROJECT=your-project-id
+make up         # Compile the showcase contract and apply the quickstart
+make demo-pass  # Append green rows, test landing, then run generated vault models
+make demo-fail  # Append red rows; inspect contract_test and halted in the output
+```
+
+Check that the red run reports a data violation **and** no `dataform_run`. A setup or authentication error is not a successful demo.
+
+**Clean up even after a failed run.** Landing is append-only: loading green rows again does not remove the red ones.
+
+```bash
+make down
+```
 
 The quickstart defaults to local OpenTofu state, application-default credentials and `sandbox_mode = true`. It creates only the BigQuery landing, staging and vault resources used by the demo, all removable during cleanup.
 
 `make up` and `make down` pass `GCP_PROJECT` to OpenTofu as `project_id`. `GCP_LOCATION` defaults to `US` and must match the quickstart region. The showcase contract also accepts `DATASET_PREFIX` and `ENV` overrides. Copy `terraform.tfvars.example` only for optional, non-secret overrides.
 
-The sandbox runner writes `dataform/.df-credentials.json`, which is gitignored, and updates `dataform/workflow_settings.yaml` with the selected project and location. It then runs fully qualified generated sandbox actions only. Restore the tracked settings placeholder after the demo if needed:
+The runner writes the gitignored `dataform/.df-credentials.json` and updates the project and location in `dataform/workflow_settings.yaml`. Review the diff and restore only demo changes:
 
 ```bash
-git checkout -- dataform/workflow_settings.yaml
+git diff -- dataform sample_data
+git restore -p -- dataform/workflow_settings.yaml dataform/includes/contracts.json sample_data
 ```
-
-Landing loads are append-only. Hubs do not gain duplicate business keys, and satellites add rows only when hashdiffs change. Red payloads remain in landing when the contract gate fails; `make down` removes the quickstart resources.
 
 ## Persistent environments
 

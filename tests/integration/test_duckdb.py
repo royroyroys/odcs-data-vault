@@ -1,5 +1,6 @@
 """Exercise real executables and persisted data, without touching a developer's demo."""
 
+import csv
 import json
 import os
 import re
@@ -60,10 +61,17 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
         assert stages["load"]["target"] == "duckdb"
         assert stages["contract_test"]["command"][1:4] == ["test", "--server", "duckdb"]
         assert stages["contract_test"]["contracts"] == [
-            "salesforce_customers",
-            "sap_material_cogs",
             "shopify_orders",
+            "pos_orders",
+            "sap_material_cogs",
+            "salesforce_customers",
         ]
+        assert stages["load"]["transports"] == {
+            "commerce_online": "rest_api",
+            "commerce_pos": "json_fallback",
+            "erp": "csv_batch",
+            "crm": "ndjson_export",
+        }
         if batch != "red":
             assert stages["contract_test"]["returncode"] == 0
             assert stages["dbt_build"]["command"][1:] == ["build", "--target", "duckdb"]
@@ -87,6 +95,8 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
                 for name in (
                     "shopify_orders",
                     "shopify_order_lines",
+                    "pos_orders",
+                    "pos_order_lines",
                     "sap_material_cogs",
                     "salesforce_customers",
                 )
@@ -95,10 +105,10 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
             assert (
                 landed
                 == {
-                    "green": (6, 8, 3, 2),
-                    "replay": (12, 16, 6, 4),
-                    "change": (18, 24, 9, 6),
-                    "red": (20, 26, 11, 7),
+                    "green": (3, 5, 3, 3, 3, 2),
+                    "replay": (6, 10, 6, 6, 6, 4),
+                    "change": (9, 15, 9, 9, 9, 6),
+                    "red": (11, 17, 12, 12, 11, 7),
                 }[label]
             )
             return rows
@@ -106,15 +116,22 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
     run("green")
     first = snapshot("green")
     assert {name: len(rows) for name, rows in first.items()} == {
-        "hub_customer": 4,
+        "hub_customer": 6,
         "hub_order": 6,
-        "hub_product": 5,
+        "hub_product": 7,
         "lnk_order_customer": 6,
-        "lnk_order_product": 8,
-        "sat_salesforce_customers": 2,
-        "sat_sap_material_cogs": 3,
-        "sat_shopify_orders": 6,
-        "sat_shopify_order_lines": 8,
+        "lnk_order_line_product": 8,
+        "lnk_customer_same_as": 4,
+        "sat_customer_salesforce": 2,
+        "sat_product_sap": 3,
+        "sat_order_shopify": 3,
+        "sat_order_line_shopify": 5,
+        "sat_order_pos": 3,
+        "sat_order_line_pos": 3,
+        "sat_product_shopify": 3,
+        "sat_product_pos": 2,
+        "sat_customer_shopify": 2,
+        "sat_customer_pos": 2,
         "commercial_margin": 4,
     }
     with duckdb.connect(str(database), read_only=True) as db:
@@ -123,20 +140,27 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
             "agency_checkout_extension" not in db.table("proof_staging.stg_shopify_orders").columns
         )
         assert "campaign_scratch" not in db.table("proof.salesforce_customers").columns
+        assert "register_extension" in db.table("proof.pos_orders").columns
+        assert "register_extension" not in db.table("proof_staging.stg_pos_orders").columns
+        assert db.sql(
+            "select count(distinct order_hk) from proof_information_marts.commercial_margin "
+            "where order_id = 5001"
+        ).fetchall() == [(2,)]
         for hub, key, value, codes in [
-            ("customer", "customer_bk", "1001", {"SHOP", "SFDC"}),
-            ("product", "sku", "104829", {"SHOP", "SAP"}),
+            ("customer", "customer_bk", "1001", {"SHOP", "POS", "SFDC"}),
+            ("order", "order_id", "5001", {"SHOP", "POS"}),
+            ("product", "sku", "104829", {"SHOP", "POS", "SAP"}),
         ]:
             identities = db.sql(
                 f"select {hub}_hk, _record_source from proof_raw_vault.hub_{hub} "
                 f"where {key} = '{value}'"
             ).fetchall()
             assert {code for _, code in identities} == codes
-            assert len({digest for digest, _ in identities}) == 2
+            assert len({digest for digest, _ in identities}) == len(codes)
         # Exclude gift cards, cancellations, pending and fully refunded lines.
         assert db.sql(
             "select order_line_id, channel, loyalty_tier, net_merchandise_sales_ex_gst, "
-            "landed_unit_cogs_aud, net_margin_aud from proof_information_marts.commercial_margin "
+            "landed_unit_cogs_aud, gross_margin_aud from proof_information_marts.commercial_margin "
             "order by order_line_id"
         ).fetchall() == [
             (101, "online", "Gold", 150, 35, 80),
@@ -147,23 +171,23 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
     run("green")
     assert snapshot("replay") == first
 
-    path = tmp_path / "sample_data/green/salesforce_customers.json"
-    customers = json.loads(path.read_text())
+    path = tmp_path / "sample_data/green/salesforce_customers.ndjson"
+    customers = [json.loads(line) for line in path.read_text().splitlines()]
     customers[0]["loyalty_tier"] = "Platinum"
-    path.write_text(json.dumps(customers))
+    path.write_text("".join(json.dumps(row) + "\n" for row in customers))
     run("green")
     changed = snapshot("change")
-    sat = "sat_salesforce_customers"
+    sat = "sat_customer_salesforce"
     assert len(changed[sat]) == 3
     assert set(first[sat]) < set(changed[sat])
     with duckdb.connect(str(database), read_only=True) as db:
         assert db.sql(
-            "select loyalty_tier from proof_raw_vault.sat_salesforce_customers "
+            "select loyalty_tier from proof_raw_vault.sat_customer_salesforce "
             "where shopify_customer_ref = 1002 order by _load_id"
         ).fetchall() == [("Silver",), ("Platinum",)]
         assert db.sql(
             "select loyalty_tier from proof_information_marts.commercial_margin "
-            "where customer_id = 1002"
+            "where order_line_id = 104"
         ).fetchall() == [("Platinum",)]
     for name in first.keys() - {sat, "commercial_margin"}:
         assert first[name] == changed[name]
@@ -190,20 +214,24 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
     assert "landed_unit_cogs_aud" in failed["product_contract"]["output"]
     with duckdb.connect(str(database), read_only=True) as db:
         assert db.sql(
-            "select order_line_id, net_margin_aud from proof_information_marts.commercial_margin "
+            "select order_line_id, gross_margin_aud, net_margin_aud "
+            "from proof_information_marts.commercial_margin "
             "where landed_unit_cogs_aud is null"
-        ).fetchall() == [(101, None)]
+        ).fetchall() == [(101, None, None)]
 
 
 def test_partial_costs_and_duplicate_contacts_block_publication(showcase: Path) -> None:
-    costs = showcase / "sample_data/green/sap_material_cogs.json"
-    row = json.loads(costs.read_text())[0]
+    costs = showcase / "sample_data/green/sap_material_cogs.csv"
+    row = next(csv.DictReader(costs.read_text().splitlines()))
     row.update(matnr="104829", landed_unit_cogs_aud=0.0)
-    costs.write_text(json.dumps([row]))
-    contacts = showcase / "sample_data/green/salesforce_customers.json"
-    rows = json.loads(contacts.read_text())
+    with costs.open("w") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    contacts = showcase / "sample_data/green/salesforce_customers.ndjson"
+    rows = [json.loads(line) for line in contacts.read_text().splitlines()]
     rows[1].update(sf_contact_id=rows[0]["sf_contact_id"], email_sha256="not-a-digest")
-    contacts.write_text(json.dumps(rows))
+    contacts.write_text("".join(json.dumps(row) + "\n" for row in rows))
     result = run_sandbox("sample_data/green", root=showcase)
     stages = result["stages"]
     assert result["status"] == "failed"
@@ -219,9 +247,8 @@ def test_partial_costs_and_duplicate_contacts_block_publication(showcase: Path) 
 def test_strict_erp_drift_is_rejected_by_dlt(showcase: Path) -> None:
     from dlt.pipeline.exceptions import PipelineStepFailed
 
-    costs = showcase / "sample_data/green/sap_material_cogs.json"
-    rows = json.loads(costs.read_text())
-    rows[0]["unapproved_cost"] = 99.0
-    costs.write_text(json.dumps(rows))
+    costs = showcase / "sample_data/green/sap_material_cogs.csv"
+    header, *rows = costs.read_text().splitlines()
+    costs.write_text("\n".join([header + ",unapproved_cost", *(row + ",99" for row in rows)]))
     with pytest.raises(PipelineStepFailed, match="unapproved_cost"):
         run_sandbox("sample_data/green", root=showcase)

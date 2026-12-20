@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -103,7 +104,9 @@ def test_append_history_and_contract_gate(tmp_path: Path) -> None:
 
     failed = run("red")
     assert failed["contract_test"]["returncode"] != 0
-    errors = " ".join(failed["contract_test"]["output"].split())
+    # Rich may style individual tokens even when stdout is captured (e.g. in CI).
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", failed["contract_test"]["output"])
+    errors = " ".join(plain.split())
     assert "custom_sql(orders) was 1, expected = 0" in errors
     assert "invalid_count(order_status) was 1, expected = 0" in errors
     assert "dbt_build" not in failed and "product_contract" not in failed

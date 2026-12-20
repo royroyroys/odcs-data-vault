@@ -60,6 +60,8 @@ class CompiledColumn:
     type: str
     mode: str
     description: str = ""
+    allowed_values: tuple[object, ...] = ()
+    minimum: int | float | None = None
 
     def as_tfvars(self) -> dict[str, str]:
         entry = {"name": self.name, "type": self.type, "mode": self.mode}
@@ -86,6 +88,7 @@ class CompiledContract:
     domain: str
     dataset: str
     tables: tuple[CompiledTable, ...]
+    purpose: str = ""
 
     @property
     def labels(self) -> dict[str, str]:
@@ -119,6 +122,8 @@ def compile_contract(
                 type=bigquery_type(str(prop.logicalType or "string")),
                 mode="REQUIRED" if prop.required else "NULLABLE",
                 description=str(prop.description or ""),
+                allowed_values=tuple(item.value for item in prop.enum or []),
+                minimum=(prop.logicalTypeOptions or {}).get("minimum"),
             )
             for prop, prop_semantics in zip(obj.properties or [], semantics.properties, strict=True)
         )
@@ -141,4 +146,5 @@ def compile_contract(
         domain=str(contract.domain or "sandbox"),
         dataset=interpolate(str(server.dataset or ""), environ),
         tables=tuple(tables),
+        purpose=str(contract.description.purpose or "") if contract.description else "",
     )

@@ -247,6 +247,43 @@ def _sandbox(args: argparse.Namespace) -> int:
     return 0 if result["status"] == "succeeded" else 4
 
 
+def _preview(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
+
+    from odcs_control.application.preview import load_samples, preview_violations
+
+    contract, samples = load_samples()
+    results = {}
+    lines = [f"{contract.name} | Local preview: required fields, enums and minimums"]
+    for name, payloads in samples.items():
+        issues = preview_violations(contract, payloads)
+        decision = "STOP" if issues else "PASS"
+        rows = sum(map(len, payloads.values()))
+        results[name] = {
+            "decision": decision,
+            "rows": rows,
+            "violations": [asdict(issue) for issue in issues],
+        }
+        lines.append(f"{name:6} {rows} rows  {decision}")
+        for issue in issues:
+            lines.append(
+                f"  {issue.table} ({issue.key}): {issue.field}={issue.value!r}; "
+                f"expected {issue.expected}"
+            )
+    plan = {
+        table.name: [name for name in (table.dv_hub, table.dv_satellite, table.dv_link) if name]
+        for table in contract.tables
+    }
+    if args.output_format == "json":
+        _emit(args, {"contract": contract.name, "samples": results, "warehouse_plan": plan})
+    else:
+        lines.append("Warehouse plan (no data loaded):")
+        for table, targets in plan.items():
+            lines.append(f"  {table} -> {', '.join(targets)}")
+        print("\n".join(lines))
+    return 0
+
+
 def _command(
     commands: Any,
     name: str,
@@ -341,6 +378,7 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--policy", default="controlled")
 
     group = _group(commands, "sandbox", "Run the green/red showcase demo")
+    _command(group, "preview", _preview, "Compare sample batches locally without loading data")
     command = _command(group, "run", _sandbox, "Load payloads, gate, then transform")
     command.add_argument("payload_dir", help="Directory of *.json payloads, one per table")
 

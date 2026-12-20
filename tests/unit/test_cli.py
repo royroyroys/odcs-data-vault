@@ -19,6 +19,24 @@ def test_config_validate() -> None:
     assert "retail_postgres" in output
 
 
+def test_preview_compares_real_batches_without_cloud_configuration(monkeypatch) -> None:
+    monkeypatch.delenv("GCP_PROJECT", raising=False)
+    monkeypatch.delenv("GCP_PROJECT_ID", raising=False)
+    exit_code, output, error = invoke("--format", "json", "sandbox", "preview")
+    assert exit_code == 0, error
+    preview = json.loads(output)
+    samples = preview["samples"]
+    assert "link_customer_order" in preview["warehouse_plan"]["orders"]
+    assert samples["green"] == {"decision": "PASS", "rows": 6, "violations": []}
+    assert samples["red"]["decision"] == "STOP"
+    assert [
+        (issue["key"], issue["field"], issue["value"]) for issue in samples["red"]["violations"]
+    ] == [
+        ("order_id=9001", "order_status", "teleported"),
+        ("order_id=9002", "order_total", -19.99),
+    ]
+
+
 def test_scenario_list() -> None:
     exit_code, output, _ = invoke("scenarios", "list")
     assert exit_code == 0, output

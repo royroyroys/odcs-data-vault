@@ -2,13 +2,7 @@
 
 ## Current contracts
 
-Three contracts are registered:
-
-- `retail_source` covers selected PostgreSQL objects and their raw BigQuery representation in the curated pipeline.
-- `customer_orders` covers the curated Dataform information mart.
-- `sandbox_retail` is the portable, synthetic showcase contract used by the generic sandbox.
-
-The first two are producer and consumer boundaries. The showcase is a standalone example, not a third boundary in the curated pipeline.
+See the [contract index](../contracts/) for Patchwork Co.'s source and product boundaries and the independent sandbox.
 
 ## ODCS is the contract source of truth
 
@@ -56,7 +50,7 @@ uv run odcs-control contracts test --contract sandbox_retail --server bigquery -
 uv run odcs-control contracts test --contract sandbox_retail --server bigquery
 ```
 
-Property-only tests are not a credential-free substitute for lint. The supplied GitHub Actions workflow runs offline lint and compilation; live contract tests belong in a configured integration environment.
+Property-only tests still need credentials. Use `uv run odcs-control contracts lint` for offline validation.
 
 ## Versioning
 

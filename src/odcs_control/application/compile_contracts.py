@@ -18,7 +18,14 @@ DATAFORM_PATH = "dataform/includes/contracts.json"
 COMMITTED_PATHS = (DATAFORM_PATH,)
 
 
-def _contracts_json(contracts: list[CompiledContract]) -> dict[str, Any]:
+def showcase_path(root: Path) -> Path:
+    paths = sorted((root / "contracts").glob(SHOWCASE_GLOB))
+    if len(paths) != 1:
+        raise ValueError("The quickstart expects exactly one showcase contract")
+    return paths[0]
+
+
+def _contracts_json(contract: CompiledContract) -> dict[str, Any]:
     return {
         "contracts": [
             {
@@ -36,15 +43,11 @@ def _contracts_json(contracts: list[CompiledContract]) -> dict[str, Any]:
                     for table in contract.tables
                 ],
             }
-            for contract in contracts
         ]
     }
 
 
-def _tfvars_json(contracts: list[CompiledContract]) -> dict[str, Any]:
-    if len(contracts) != 1:
-        raise ValueError("The quickstart expects exactly one showcase contract")
-    contract = contracts[0]
+def _tfvars_json(contract: CompiledContract) -> dict[str, Any]:
     return {
         "landing_dataset": contract.dataset,
         "landing_tables": {
@@ -69,15 +72,11 @@ def compile_showcase(
 ) -> dict[str, Any]:
     """Compile showcase contracts into both outputs, or verify freshness with check."""
     root = root or find_repo_root()
-    contracts_dir = root / "contracts"
-    paths = sorted(contracts_dir.glob(SHOWCASE_GLOB))
-    if not paths:
-        raise ValueError(f"No showcase contracts found under {contracts_dir / 'showcase'}")
-    contracts = [compile_contract(path, environ, root) for path in paths]
+    contract = compile_contract(showcase_path(root), environ, root)
 
     outputs = {
-        root / TFVARS_PATH: _render(_tfvars_json(contracts)),
-        root / DATAFORM_PATH: _render(_contracts_json(contracts)),
+        root / TFVARS_PATH: _render(_tfvars_json(contract)),
+        root / DATAFORM_PATH: _render(_contracts_json(contract)),
     }
 
     written: list[str] = []
@@ -95,8 +94,8 @@ def compile_showcase(
             written.append(relative)
 
     return {
-        "contracts": [contract.name for contract in contracts],
-        "tables": [table.name for contract in contracts for table in contract.tables],
+        "contracts": [contract.name],
+        "tables": [table.name for table in contract.tables],
         "written": written,
         "stale": stale,
         "check": check,

@@ -2,45 +2,34 @@
 
 ## Prerequisites
 
-Use the devcontainer, or install:
+Use the devcontainer for the full toolchain, or install only what you need:
 
-- Python 3.12 to 3.15. Python 3.15.2 is the tested baseline, and the unit suite also passes on 3.12.
-- uv 0.14.x, Docker, Node.js 26.15.1 LTS and OpenTofu 1.13.12.
-
-## Toolchain baseline
-
-| Component | Current baseline |
+| Task | Tools |
 | --- | --- |
-| Application Python | 3.15.2; supported range 3.12 to 3.15 |
-| uv and uv_build | 0.14.x |
-| Ruff | 0.17.8 |
-| ty | 1.5.0 |
-| NiceGUI | 4.2.x |
-| Dataform CLI and core | 3.2.1 |
-| Node.js | 26.15.1 LTS |
-| OpenTofu | 1.13.12 |
-| datacontract-cli | 1.3.0 in an isolated Python 3.15 compatibility-test environment |
+| [Local samples](../README.md#try-it-locally) | Make and uv 0.14.x. uv can fetch the Python version in `.python-version` (supported: 3.12–3.15). |
+| [Source changes](demo-guide.md) | Also Docker with Compose v2 |
+| Full development | Also Node.js 26.15.1 and OpenTofu 1.13.12 |
 
-Constraints live in `pyproject.toml`, `package.json` and `tooling/requirements.txt`. Fully resolved Python and npm lockfiles are not yet committed.
-
-OpenTofu consumes the Terraform-compatible HCL and state format, so the `terraform/` path, `.tf` files and `terraform` blocks remain. Use the `tofu` CLI and the committed OpenTofu provider lockfiles.
-
-## Setup
+## Full setup
 
 ```bash
-make setup
-cp .env.example .env
-set -a; . ./.env; set +a
-make source-up
-uv run odcs-control scenarios reset
+make setup  # Automatic in the devcontainer
 uv run odcs-control doctor
 ```
 
-If the filesystem does not support virtual-environment symlinks, place `UV_PROJECT_ENVIRONMENT` on one that does.
+`make setup` installs all Python extras, the repository-local Dataform CLI and an isolated `datacontract` executable. Ensure `uv tool dir --bin` is on `PATH`. The pinned datacontract-cli 1.3.0 declares support through Python 3.14; using 3.15 here is a compatibility test.
 
-For the headless core, use `uv sync --no-dev`. Its direct runtime libraries are Pydantic, PyYAML and the official `open-data-contract-standard` model; the CLI uses standard-library `argparse`. Install the `pipeline` or `ui` extra only when needed. Development adds pytest, Ruff and ty.
+For the headless core alone use `uv sync --no-dev`. If symlinks are unavailable, set `UV_PROJECT_ENVIRONMENT` to a path on a filesystem that supports them.
 
-`make setup` also installs the repository-local Dataform CLI through npm and datacontract-cli as an isolated uv tool. Keeping npm dependencies outside `dataform/` preserves Dataform's isolated-core layout. The pinned datacontract-cli 1.3.0 release declares Python 3.10 to 3.14 support, so Python 3.15 is an intentional compatibility test. Contract lint and same-revision compatibility checks run offline; source and BigQuery contract tests require configured services.
+## Checks
+
+```bash
+make test              # Unit tests
+make check             # Ruff, ty, unit tests, ODCS, Dataform and OpenTofu
+make test-integration  # Only against the disposable PostgreSQL fixture
+```
+
+`make check` needs no cloud credentials. For integration tests, [start the source](demo-guide.md#start-the-disposable-source) first. **The tests and `make source-reset` drop and recreate the `retail` schema.** Scenarios are enabled only for `local` and `ci`.
 
 ## Dependency security
 
@@ -48,31 +37,4 @@ The pipeline extra temporarily routes dlt's `orjson` imports to `meteorjson` and
 
 Dataform 3.2.1 currently resolves to five moderate transitive npm findings. The offered `npm audit fix --force` downgrades Dataform to 3.0.70 and is intentionally not used.
 
-## Dependency updates
-
-Dependabot checks every Monday at 06:00 UTC for:
-
-- Python application dependencies and the isolated datacontract-cli requirement.
-- The Dataform npm manifest.
-- GitHub Actions, the OpenTofu bootstrap and environment roots, the development Dockerfile and devcontainer features.
-
-It opens pull requests for review and never merges or deploys them. Run `make check` and integration checks relevant to the changed dependency before merging. See [automation](automation.md).
-
-## Checks
-
-```bash
-make check             # Offline static checks, unit tests and compilation
-make test              # Unit tests only
-make test-integration  # Tests against the local PostgreSQL fixture
-```
-
-## Demonstrations
-
-```bash
-uv run odcs-control scenarios run additive-attribute --policy controlled
-uv run odcs-control scenarios run additive-attribute --policy strict
-uv run odcs-control scenarios run incompatible-type --policy controlled
-uv run odcs-control scenarios run business-key-change --policy controlled
-```
-
-Automated scenario runs always revert their SQL change. Scenario execution requires `allow_scenarios: true`; it is enabled for `local` and `ci`, and disabled for `dev`.
+See [dependency updates](automation.md#dependency-updates) for review and scheduling.

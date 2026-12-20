@@ -4,7 +4,10 @@ import json
 import shutil
 from pathlib import Path
 
+import yaml
+
 from odcs_control.application.compile_contracts import compile_showcase
+from odcs_control.application.preview import load_samples, preview_violations
 from odcs_control.domain.compile import (
     bigquery_type,
     compile_contract,
@@ -59,6 +62,21 @@ def _showcase_root(tmp_path: Path) -> Path:
     (target / "contract.odcs.yaml").write_bytes(SHOWCASE.read_bytes())
     shutil.copytree("config/policies", tmp_path / "config/policies")
     return tmp_path
+
+
+def test_preview_uses_the_reviewed_threshold_not_the_sample_colour(tmp_path: Path) -> None:
+    root = _showcase_root(tmp_path)
+    shutil.copytree("sample_data", root / "sample_data")
+    path = root / SHOWCASE
+    contract = yaml.safe_load(path.read_text(encoding="utf-8"))
+    orders = next(obj for obj in contract["schema"] if obj["name"] == "orders")
+    total = next(prop for prop in orders["properties"] if prop["name"] == "order_total")
+    total["logicalTypeOptions"]["minimum"] = 50
+    path.write_text(yaml.safe_dump(contract), encoding="utf-8")
+
+    compiled, samples = load_samples(root)
+    issues = preview_violations(compiled, samples["green"])
+    assert [(issue.key, issue.value) for issue in issues] == [("order_id=5002", 45.5)]
 
 
 def test_compile_showcase_is_deterministic(tmp_path):

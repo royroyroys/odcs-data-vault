@@ -1,130 +1,43 @@
 # ODCS Data Vault
 
-A reference implementation of contract-governed delivery from PostgreSQL or JSON samples into a BigQuery Data Vault. It uses ODCS 3.2.0, datacontract-cli, dlt, Dataform, OpenTofu and NiceGUI.
+**Should a sale of `-19.99` reduce today's sales figures?** At Patchwork Co., a fictional clothing retailer selling online and in stores, refunds are separate from sales. An order total can be zero, but not negative.
 
-**Invariant:** the reviewed ODCS contract defines the agreement, `dlt` enforces runtime drift behavior, and neither silently regenerates the other.
+The **Open Data Contract Standard (ODCS)** lets teams put that agreement in a [reviewed YAML file](contracts/showcase/sandbox_retail/contract.odcs.yaml). Here the same file also defines the BigQuery landing tables and tells Dataform how to build the warehouse.
 
-## How the pieces fit
+## Try it locally
+
+From the repository root with [uv 0.14.x](https://docs.astral.sh/uv/getting-started/installation/) and Make:
+
+```bash
+make ui
+```
+
+Open **[127.0.0.1:8080](http://127.0.0.1:8080)**. No Docker, database, cloud account or `make setup` needed. For a terminal-only comparison, run `make preview`.
+
+1. In **Red sample**, change order `9001` from `teleported` to `shipped`. Click **Recheck batch**. One bad sale still stops the whole batch.
+2. The receipt for order `9002` shows a sale of `19.99`. Correct the sign and recheck to see **PASS**. **Reset** restores the original data.
+
+The preview checks required fields, allowed values and numeric minimums in memory. It shows the warehouse plan without loading anything. SQL, freshness and live table checks require the [BigQuery sandbox](docs/gcp-deployment.md#disposable-sandbox).
+
+## What the warehouse keeps
 
 ```mermaid
 flowchart LR
-    subgraph control["Control plane"]
-        contracts["Reviewed ODCS 3.2.0 contracts"]
-        cli["odcs-control<br/>lint · compile · drift · verify"]
-        tofu["OpenTofu<br/>datasets, tables, identities"]
-        contracts --> cli
-        cli -->|"tfvars"| tofu
-    end
-
-    subgraph data["Data plane"]
-        source["PostgreSQL fixture<br/>or JSON payloads"]
-        dlt["dlt<br/>append-only landing"]
-        landing["BigQuery landing"]
-        raw_gate{"Contract gate<br/>datacontract-cli"}
-        halt["Halt before<br/>Dataform"]
-        df["Dataform<br/>Data Vault & mart"]
-        prod_verify["Consumer contract<br/>verification"]
-
-        source --> dlt --> landing --> raw_gate
-        raw_gate -->|"pass"| df --> prod_verify
-        raw_gate -->|"fail"| halt
-    end
-
-    tofu -. "creates" .-> landing
-    cli -. "contracts.json" .-> df
-    cli -. "one-way resource hints" .-> dlt
-    contracts -. "enforces" .-> raw_gate
-    contracts -. "enforces" .-> prod_verify
+    C["Customer 1001"] --- L["Placed"] --- O["Order 5001"]
+    O --- H["Status history<br/>processing → shipped"]
+    H -->|"Latest only"| M["Report<br/>shipped"]
 ```
 
-The CLI coordinates these steps. NiceGUI is an optional interface to the same application services and run evidence, not an ingestion or CI dependency.
+In the **curated pipeline**, Digital Commerce owns PostgreSQL checkout. Data Platform keeps stable IDs in **hubs**, relationships in **links** and changes in **satellites**. Finance & Merchandising use [customer_orders](contracts/products/customer_orders/contract.odcs.yaml) to see the latest status without counting the same sale twice.
 
-## 1. Local preview, without GCP
+The local samples and cloud sandbox are a separate, smaller example: they stop at the vault, not the mart.
 
-Use the devcontainer, or install the [documented prerequisites](docs/local-development.md#prerequisites).
+## Go further
 
-```bash
-make setup
-cp .env.example .env
-set -a; . ./.env; set +a
-make source-up
-uv run odcs-control drift scan retail_postgres
-uv run odcs-control scenarios run additive-attribute --policy controlled
-make docs-export  # HTML catalog under .artifacts/contract-catalog/
-make ui           # optional dashboard at http://127.0.0.1:8080
-```
-
-The scenarios are reversible and include additive columns, incompatible types, removed attributes and business-key changes. Run `uv run odcs-control scenarios list` for the current list.
-
-`make check` runs the credential-free checks: Ruff, ty, unit tests, contract lint, compiled-artefact freshness, Dataform compilation and OpenTofu validation. See [local development](docs/local-development.md) and the [demo guide](docs/demo-guide.md).
-
-![The NiceGUI dashboard showing registered contracts and recent local runs](docs/assets/dashboard.svg)
-
-## 2. Disposable GCP sandbox
-
-**Verification status:** the offline checks pass, but the complete live GCP path has not yet been proven. The first recorded `make up`, green/red demo and cleanup run is still required.
-
-Use a project where you can create and destroy resources. Authenticate with `gcloud auth application-default login`, then run:
-
-```bash
-export GCP_PROJECT=your-gcp-project
-make up         # Compile contracts, then initialise and apply the quickstart.
-make demo-pass  # Append valid samples, pass the contract gate and build the vault.
-make demo-fail  # Append invalid samples; the gate stops before Dataform.
-make down       # Destroy resources created by the quickstart.
-```
-
-The quickstart creates only BigQuery resources. Its small synthetic runs are designed to fit within [BigQuery's monthly free usage allowances](https://cloud.google.com/bigquery/pricing#free-usage-tier), but these are not a spending cap, so set a budget alert first.
-
-The sandbox runner writes an ADC-based Dataform credential file to a gitignored path, updates the local project settings and runs only the generated sandbox actions. `GCP_LOCATION`, `DATASET_PREFIX` and `ENV` override their documented defaults. Copy `terraform.tfvars.example` only for optional infrastructure overrides.
-
-Landing is append-only and the vault is incremental. Re-run `demo-pass`, or change a field in `sample_data/green/customers.json` first, to inspect satellite history.
-
-See [GCP deployment](docs/gcp-deployment.md) for ownership, configuration restoration and the production-hardening path.
-
-## 3. Persistent environments
-
-The bootstrap and environment roots create remote-state and workload-identity foundations, BigQuery datasets, artefact storage, service accounts and a Dataform repository. Cloud Run execution, hosted NiceGUI and Cloud SQL remain roadmap items.
-
-Use the [deployment guide](docs/gcp-deployment.md) for bootstrap and development commands. Deployment and scheduled automation must remain disabled until workload identity and the relevant enablement variables have been reviewed and tested.
-
-## What the showcase contract demonstrates
-
-`contracts/showcase/sandbox_retail/contract.odcs.yaml` includes:
-
-- Enum values and labels, semantic types, synonyms and a deprecated field.
-- AI-facing context, service-level properties, metric quality checks and custom SQL.
-- Namespaced ingestion and Data Vault mappings, with ODCS primary keys and frozen business-key types.
-- Deterministic projection into dlt runtime hints and compilation into Dataform metadata and quickstart tfvars.
-
-`make docs-export` renders all three registered contracts as static HTML. [Contract governance](docs/contract-governance.md) covers change review, compatibility checks and property-only versus full contract tests.
-
-## Drift and ownership
-
-| Policy | Behaviour |
+| Try this | See why it matters |
 | --- | --- |
-| `controlled` | Allows additive landing columns for review; freezes tables and data types. |
-| `strict` | Freezes additive and incompatible physical changes. |
-| `availability` | Discards uncontracted values; freezes tables and data types. |
+| [Change checkout without changing a report](docs/demo-guide.md) | Review a new loyalty field, but block a renamed customer ID. |
+| [Follow a contract into the warehouse](docs/architecture.md) | See which parts are generated and where a failed check stops the load. |
+| [Review a contract change](docs/contract-governance.md) | Check compatibility before changing a promise to consumers. |
 
-Each ingestible ODCS schema object names its central policy through `ingestion.driftPolicy`. The curated pipeline's `--policy` option must confirm that reviewed choice; drift scenarios still use it to select the policy being evaluated. Source metadata inspection also detects dropped contracted fields, and business-key changes always require architectural review. See [drift policies](docs/drift-policies.md).
-
-OpenTofu owns infrastructure. Dataform owns transformations and explicit projections. Quickstart landing tables leave physical schema evolution to dlt through `ignore_changes = [schema]`. Read-only alignment never edits contracts or warehouse objects.
-
-## Repository guide
-
-| Path | Purpose |
-| --- | --- |
-| `contracts/` | Curated source and product contracts, plus the portable sandbox contract |
-| `config/` | Environments, pipeline selection and drift policies |
-| `src/odcs_control/` | CLI, application services, domain logic and adapters |
-| `dataform/` | Curated models, generated sandbox models and assertions |
-| `terraform/` | Bootstrap, reusable modules, environments and quickstart |
-| `fixtures/`, `sample_data/`, `scenarios/` | Synthetic source data, demo payloads and reversible drift |
-| `docs/` | Operating guides, automation specification and architecture decisions |
-
-Use `make help` or `uv run odcs-control --help` for the full command reference. See [automation](docs/automation.md) for CI and dependency updates.
-
-## Licence
-
-MIT
+[Development](docs/local-development.md) · [Operations](docs/operations.md) · [Automation](docs/automation.md) · [MIT licence](LICENSE)

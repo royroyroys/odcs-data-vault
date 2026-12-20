@@ -13,6 +13,7 @@ import yaml
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
 from odcs_control.adapters.dataform_adapter import DataformAdapter
 from odcs_control.adapters.dlt_adapter import apply_resource_config, schema_from_resource_configs
+from odcs_control.application.compile_contracts import showcase_path
 from odcs_control.domain.compile import compile_contract
 from odcs_control.domain.ingestion import project_dlt_resources
 from odcs_control.settings import ContractLocation, find_repo_root
@@ -20,6 +21,7 @@ from odcs_control.settings import ContractLocation, find_repo_root
 CREDENTIALS_PATH = "dataform/.df-credentials.json"
 WORKFLOW_SETTINGS_PATH = "dataform/workflow_settings.yaml"
 CONTRACTS_JSON_PATH = "dataform/includes/contracts.json"
+type Payloads = dict[str, list[dict[str, Any]]]
 
 
 def resolve_project(environ: Mapping[str, str] | None = None) -> str:
@@ -83,11 +85,11 @@ def sandbox_actions(root: Path, project: str) -> list[str]:
     return actions
 
 
-def read_payloads(payload_dir: Path) -> dict[str, list[dict[str, Any]]]:
+def read_payloads(payload_dir: Path) -> Payloads:
     """Read *.json payloads, one list of rows per landing table."""
     if not payload_dir.is_dir():
         raise ValueError(f"Payload directory not found: {payload_dir}")
-    payloads: dict[str, list[dict[str, Any]]] = {}
+    payloads: Payloads = {}
     for path in sorted(payload_dir.glob("*.json")):
         rows = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
@@ -99,7 +101,7 @@ def read_payloads(payload_dir: Path) -> dict[str, list[dict[str, Any]]]:
 
 
 def _load_append_only(
-    payloads: dict[str, list[dict[str, Any]]],
+    payloads: Payloads,
     dataset: str,
     contract_path: Path,
     root: Path,
@@ -143,10 +145,7 @@ def run_sandbox(payload_dir: str, root: Path | None = None) -> dict[str, Any]:
 
     payloads = read_payloads(root / payload_dir)
 
-    showcase = sorted((root / "contracts" / "showcase").glob("*/contract.odcs.yaml"))
-    if len(showcase) != 1:
-        raise ValueError("The sandbox demo expects exactly one showcase contract")
-    contract_path = showcase[0]
+    contract_path = showcase_path(root)
     compiled = compile_contract(contract_path, root=root)
 
     unknown = sorted(set(payloads) - {table.name for table in compiled.tables})

@@ -10,6 +10,7 @@ import yaml
 
 from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.adapters.dataform_adapter import DataformAdapter
+from odcs_control.application.preview import load_samples, preview_violations
 from odcs_control.application.run_sandbox import (
     configure_dataform,
     read_payloads,
@@ -18,6 +19,18 @@ from odcs_control.application.run_sandbox import (
     sandbox_actions,
 )
 from odcs_control.settings import find_repo_root
+
+
+def test_preview_rechecks_corrected_values_and_accepts_the_minimum() -> None:
+    contract, samples = load_samples()
+    batch = samples["red"]
+    batch["orders"][0]["order_status"] = "processing"
+    batch["orders"][1]["order_total"] = 0
+    assert not preview_violations(contract, batch)
+
+    del batch["customers"][0]["email"]
+    batch["orders"][1]["order_total"] = False
+    assert [v.field for v in preview_violations(contract, batch)] == ["email", "order_total"]
 
 
 def test_resolve_project_prefers_gcp_project() -> None:

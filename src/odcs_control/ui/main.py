@@ -86,7 +86,10 @@ def _preview(ui: Any) -> None:
     columns = {
         (table.name, column.name): column for table in contract.tables for column in table.columns
     }
-    ui.label(f"LOCAL PREVIEW  /  {contract.name}").classes("font-mono text-cyan-800")
+    ui.label(f"LOCAL PREVIEW  /  {len(contract.tables)} landing feeds").classes(
+        "font-mono text-cyan-800"
+    )
+    ui.label(f"Source contracts: {contract.name}").classes("text-slate-600")
     ui.label("Would this batch reach the vault?").classes("text-3xl font-semibold")
     if contract.purpose:
         ui.label(contract.purpose).classes("text-base text-slate-600")

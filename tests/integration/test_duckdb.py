@@ -103,6 +103,8 @@ def test_append_history_and_contract_gate(tmp_path: Path) -> None:
 
     failed = run("red")
     assert failed["contract_test"]["returncode"] != 0
-    assert "negative total" in failed["contract_test"]["output"]
+    errors = " ".join(failed["contract_test"]["output"].split())
+    assert "custom_sql(orders) was 1, expected = 0" in errors
+    assert "invalid_count(order_status) was 1, expected = 0" in errors
     assert "dbt_build" not in failed and "product_contract" not in failed
     assert snapshot("red") == changed

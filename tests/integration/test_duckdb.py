@@ -220,7 +220,13 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
         ).fetchall() == [(101, None, None)]
 
 
-def test_partial_costs_and_duplicate_contacts_block_publication(showcase: Path) -> None:
+def test_conflicting_descriptors_partial_costs_and_duplicate_contacts_block_publication(
+    showcase: Path,
+) -> None:
+    orders = showcase / "sample_data/green/pos_orders.json"
+    receipts = json.loads(orders.read_text())
+    receipts[0]["customer_segment"] = "guest"
+    orders.write_text(json.dumps(receipts))
     costs = showcase / "sample_data/green/sap_material_cogs.csv"
     row = next(csv.DictReader(costs.read_text().splitlines()))
     row.update(matnr="104829", landed_unit_cogs_aud=0.0)
@@ -239,6 +245,7 @@ def test_partial_costs_and_duplicate_contacts_block_publication(showcase: Path) 
     errors = re.sub(r"\x1b\[[0-9;]*m", "", stages["contract_test"]["output"])
     for field in ("matnr", "landed_unit_cogs_aud", "email_sha256"):
         assert f"invalid_count({field})" in errors
+    assert "custom_sql(pos_orders)" in errors
     assert "custom_sql(salesforce_customers)" in errors
     # The CLI groups the centre coverage and padded SKU violations by metric.
     assert "2 checks: Actual custom_sql(sap_material_cogs)" in " ".join(errors.split())

@@ -1,0 +1,15 @@
+contract_vault:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../.artifacts/warehouse.duckdb') }}"
+      schema: "{{ env_var('DATASET_PREFIX', 'odcs_demo') }}"
+      threads: 1
+    bigquery:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT', 'offline-compile') }}"
+      location: "{{ env_var('GCP_LOCATION', 'US') }}"
+      dataset: "{{ env_var('DATASET_PREFIX', 'odcs_demo') }}"
+      threads: 4

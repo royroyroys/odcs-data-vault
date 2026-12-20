@@ -24,16 +24,17 @@ service-account*.json
 service_account*.json
 credentials*.json
 *-credentials.json
-dataform/.df-credentials.json
 
 # Runtime evidence
 .artifacts/
 .dlt-pipelines/
 
-# Node and Dataform
-node_modules/
-dataform/node_modules/
-dataform/.dataform/
+# Local warehouse and dbt
+*.duckdb
+*.duckdb.wal
+dbt/target/
+dbt/logs/
+dbt/.user.yml
 
 # OpenTofu state and plans
 .terraform/

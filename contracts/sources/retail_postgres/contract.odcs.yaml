@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 81f0ca65-07ca-4c72-a7c1-5cf50da4a240
 name: retail_source
-version: 1.1.1
+version: 1.2.0
 status: active
 domain: retail
 description:
@@ -22,10 +22,15 @@ servers:
     port: 5432
     database: ${POSTGRES_DB:-retail_source}
     schema: retail
+  - server: duckdb
+    type: duckdb
+    database: ${DUCKDB_PATH:-.artifacts/warehouse.duckdb}
+    schema: ${BQ_RAW_DATASET:-retail_raw}
   - server: bigquery
     type: bigquery
     project: ${GCP_PROJECT:-your-gcp-project}
     dataset: ${BQ_RAW_DATASET:-retail_raw}
+    location: ${GCP_LOCATION:-US}
 schema:
   - name: customers
     logicalType: object
@@ -43,8 +48,15 @@ schema:
         value: append
       - property: ingestion.driftPolicy
         value: controlled
+      - property: dv.hub
+        value: hub_customer
+      - property: dv.satellite
+        value: sat_customer_details
+      - property: dv.recordSource
+        value: retail_postgres
     quality:
       - metric: rowCount
+        dimension: coverage
         mustBeGreaterThan: 0
     properties:
       - name: customer_id
@@ -83,8 +95,17 @@ schema:
         value: append
       - property: ingestion.driftPolicy
         value: controlled
+      - property: dv.hub
+        value: hub_order
+      - property: dv.satellite
+        value: sat_order_details
+      - property: dv.link
+        value: link_customer_order
+      - property: dv.recordSource
+        value: retail_postgres
     quality:
       - metric: rowCount
+        dimension: coverage
         mustBeGreaterThan: 0
     properties:
       - name: order_id

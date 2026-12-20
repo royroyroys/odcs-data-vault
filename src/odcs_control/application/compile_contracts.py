@@ -1,4 +1,4 @@
-"""Compile showcase ODCS contracts into OpenTofu tfvars and Dataform metadata."""
+"""Compile reviewed ODCS contracts into dbt models and OpenTofu tfvars."""
 
 from __future__ import annotations
 
@@ -7,15 +7,11 @@ from pathlib import Path
 from typing import Any
 
 from odcs_control.domain.compile import CompiledContract, compile_contract
-from odcs_control.settings import find_repo_root
+from odcs_control.domain.dbt import GENERATED, dbt_models
+from odcs_control.settings import find_repo_root, load_pipeline, pipeline_names
 
 SHOWCASE_GLOB = "showcase/*/contract.odcs.yaml"
 TFVARS_PATH = "terraform/examples/quickstart/generated_contracts.auto.tfvars.json"
-DATAFORM_PATH = "dataform/includes/contracts.json"
-
-# Committed outputs must always be fresh; git-ignored build artefacts are
-# regenerated on demand so fresh clones pass `contracts compile --check`.
-COMMITTED_PATHS = (DATAFORM_PATH,)
 
 
 def showcase_path(root: Path) -> Path:
@@ -23,28 +19,6 @@ def showcase_path(root: Path) -> Path:
     if len(paths) != 1:
         raise ValueError("The quickstart expects exactly one showcase contract")
     return paths[0]
-
-
-def _contracts_json(contract: CompiledContract) -> dict[str, Any]:
-    return {
-        "contracts": [
-            {
-                "dataset": contract.dataset,
-                "tables": [
-                    {
-                        "name": table.name,
-                        "businessKeys": list(table.business_keys),
-                        "recordSource": table.record_source,
-                        "hub": table.dv_hub,
-                        "satellite": table.dv_satellite,
-                        "link": table.dv_link,
-                        "columns": [{"name": column.name} for column in table.columns],
-                    }
-                    for table in contract.tables
-                ],
-            }
-        ]
-    }
 
 
 def _tfvars_json(contract: CompiledContract) -> dict[str, Any]:
@@ -72,12 +46,16 @@ def compile_showcase(
 ) -> dict[str, Any]:
     """Compile showcase contracts into both outputs, or verify freshness with check."""
     root = root or find_repo_root()
-    contract = compile_contract(showcase_path(root), environ, root)
+    contract = compile_contract(showcase_path(root), environ, root, target="bigquery")
 
-    outputs = {
-        root / TFVARS_PATH: _render(_tfvars_json(contract)),
-        root / DATAFORM_PATH: _render(_contracts_json(contract)),
-    }
+    curated = contract
+    if pipelines := pipeline_names(root):
+        (pipeline_name,) = pipelines
+        path = load_pipeline(pipeline_name, root).contract.path
+        curated = compile_contract(path, environ, root, target="bigquery")
+    models = root / "dbt/models"
+    outputs = {models / path: sql for path, sql in dbt_models(contract, curated).items()}
+    outputs[root / TFVARS_PATH] = _render(_tfvars_json(contract))
 
     written: list[str] = []
     stale: list[str] = []
@@ -86,12 +64,20 @@ def compile_showcase(
         current = path.read_text(encoding="utf-8") if path.exists() else None
         if current == content:
             continue
-        if check and relative in COMMITTED_PATHS:
+        if check and relative != TFVARS_PATH:
             stale.append(relative)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
             written.append(relative)
+
+    for path in sorted(models.rglob("*.sql")):
+        if path not in outputs and path.read_text(encoding="utf-8").startswith(f"-- {GENERATED}\n"):
+            if check:
+                stale.append(str(path.relative_to(root)))
+            else:
+                path.unlink()
+                written.append(str(path.relative_to(root)))
 
     return {
         "contracts": [contract.name],

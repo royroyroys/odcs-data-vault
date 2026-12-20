@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
-from odcs_control.application.compile_contracts import showcase_paths
 from odcs_control.settings import (
     ContractLocation,
     find_repo_root,
@@ -34,7 +33,7 @@ def verify_raw(
                 FIXTURE_CHECKS,
                 landing=True,
             )
-            for path in showcase_paths(root or find_repo_root())
+            for path in (s.contract for s in showcase_settings(root).sources.values())
         ]
         failures = [r for r in results if not r.succeeded]
         representative = failures[0] if failures else results[-1]
@@ -52,7 +51,7 @@ def verify_products(
 ) -> CommandResult:
     root = root or find_repo_root()
     if pipeline_name is None:
-        dbt = showcase_settings(root)
+        dbt = showcase_settings(root).consumer
         product = ContractLocation(name=dbt.product_contract.parent.name, path=dbt.product_contract)
         server = dbt.product_server if target == "bigquery" else target
         return DataContractAdapter().test(product, server, FIXTURE_CHECKS)

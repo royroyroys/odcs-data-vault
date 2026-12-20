@@ -28,6 +28,14 @@ def test_preview_compares_real_batches_without_cloud_configuration(monkeypatch) 
     assert exit_code == 0, error
     preview = json.loads(output)
     samples = preview["samples"]
+    assert preview["consumer"] == "commercial_analytics"
+    assert {role: source["pattern"] for role, source in preview["sources"].items()} == {
+        "commerce_online": "rest_api",
+        "commerce_pos": "postgres_sql",
+        "erp": "csv_batch",
+        "crm": "ndjson_export",
+    }
+    assert "sat_customer_shopify" in preview["warehouse_plan"]["shopify_orders"]
     assert "lnk_order_customer" in preview["warehouse_plan"]["shopify_orders"]
     assert samples["green"] == {"decision": "PASS", "rows": 19, "violations": []}
     assert samples["red"]["decision"] == "STOP"

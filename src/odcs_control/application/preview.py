@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 
+from odcs_control.adapters.showcase_sources import Payloads, read_payloads
 from odcs_control.application.compile_contracts import showcase_contracts
-from odcs_control.application.run_sandbox import Payloads, read_payloads
 from odcs_control.domain.compile import CompiledColumn, CompiledContract
-from odcs_control.settings import find_repo_root
+from odcs_control.settings import find_repo_root, showcase_settings
 
 
 @dataclass(frozen=True)
@@ -23,22 +23,18 @@ class Violation:
 
 def load_samples(root: Path | None = None) -> tuple[CompiledContract, dict[str, Payloads]]:
     root = root or find_repo_root()
-    contracts = showcase_contracts(root)
+    registry = showcase_settings(root)
+    contracts = showcase_contracts(root, registry)
     contract = CompiledContract(
         name=" + ".join(c.name for c in contracts),
         dataset=contracts[0].dataset,
         domain="showcase",
         tables=tuple(table for c in contracts for table in c.tables),
     )
-    tables = {table.name for table in contract.tables}
     samples = {}
     for name in ("green", "red"):
         directory = root / "sample_data" / name
-        payloads = read_payloads(directory)
-        if tables != payloads.keys() or not all(payloads.values()):
-            expected = ", ".join(sorted(tables))
-            raise ValueError(f"Expected non-empty samples for {expected} in {directory}")
-        samples[name] = payloads
+        samples[name] = read_payloads(directory, registry)
     return contract, samples
 
 
@@ -51,6 +47,11 @@ def _expectation(column: CompiledColumn, value: object) -> str | None:
         return f"a value matching {column.pattern}"
     bound = column.minimum if column.minimum is not None else column.exclusive_minimum
     if bound is not None:
+        if isinstance(value, str):
+            try:
+                value = float(value)
+            except ValueError:
+                return "a number"
         if not isinstance(bound, int | float) or isinstance(bound, bool):
             raise ValueError(f"Invalid numeric minimum for {column.name}: {bound!r}")
         if (

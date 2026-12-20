@@ -8,23 +8,37 @@ from typing import Any
 
 from odcs_control.domain.compile import CompiledContract, compile_contract
 from odcs_control.domain.dbt import GENERATED, dbt_models
-from odcs_control.settings import find_repo_root, load_pipeline, pipeline_names
+from odcs_control.settings import (
+    ShowcaseSettings,
+    find_repo_root,
+    load_pipeline,
+    pipeline_names,
+    showcase_settings,
+)
 
-SHOWCASE_GLOB = "showcase/*/contract.odcs.yaml"
 TFVARS_PATH = "terraform/examples/quickstart/generated_contracts.auto.tfvars.json"
 
 
-def showcase_paths(root: Path) -> list[Path]:
-    paths = sorted((root / "contracts").glob(SHOWCASE_GLOB))
-    if not paths:
-        raise ValueError("Expected at least one showcase contract")
-    return paths
-
-
 def showcase_contracts(
-    root: Path, target: str = "duckdb", environ: dict[str, str] | None = None
+    root: Path,
+    registry: ShowcaseSettings,
+    target: str = "duckdb",
+    environ: dict[str, str] | None = None,
 ) -> list[CompiledContract]:
-    contracts = [compile_contract(path, environ, root, target) for path in showcase_paths(root)]
+    contracts = []
+    for role, source in registry.sources.items():
+        contract = compile_contract(source.contract, environ, root, target)
+        if set(source.feeds.values()) != {t.name for t in contract.tables}:
+            raise ValueError(f"{role}: registry feeds do not match ODCS tables")
+        for table in contract.tables:
+            if (
+                source.drift_policy != table.drift_policy
+                or source.collision_code != table.record_source
+            ):
+                raise ValueError(
+                    f"{role}.{table.name}: registry policy or collision code differs from ODCS"
+                )
+        contracts.append(contract)
     if len({contract.dataset for contract in contracts}) != 1:
         raise ValueError("Showcase sources must share a landing dataset")
     names = [table.name for contract in contracts for table in contract.tables]
@@ -59,7 +73,8 @@ def compile_showcase(
 ) -> dict[str, Any]:
     """Compile showcase contracts into both outputs, or verify freshness with check."""
     root = root or find_repo_root()
-    contracts = showcase_contracts(root, "bigquery", environ)
+    registry = showcase_settings(root)
+    contracts = showcase_contracts(root, registry, "bigquery", environ)
     tables = tuple(table for contract in contracts for table in contract.tables)
 
     curated = ()
@@ -67,8 +82,10 @@ def compile_showcase(
         (pipeline_name,) = pipelines
         path = load_pipeline(pipeline_name, root).contract.path
         curated = compile_contract(path, environ, root, target="bigquery").tables
-    models = root / "dbt/models"
-    outputs = {models / path: sql for path, sql in dbt_models(tables, curated).items()}
+    models = registry.consumer.project_dir / "models"
+    outputs = {
+        models / path: sql for path, sql in dbt_models(tables, curated, registry.sources).items()
+    }
     outputs[root / TFVARS_PATH] = _render(_tfvars_json(contracts))
 
     written: list[str] = []

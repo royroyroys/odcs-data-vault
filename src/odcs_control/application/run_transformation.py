@@ -13,6 +13,10 @@ def run_transformation(
     target: str = "duckdb",
     root: Path | None = None,
 ) -> CommandResult:
-    dbt = load_pipeline(pipeline_name, root).dbt if pipeline_name else showcase_settings(root)
+    dbt = (
+        load_pipeline(pipeline_name, root).dbt
+        if pipeline_name
+        else showcase_settings(root).consumer
+    )
     adapter = DbtAdapter(dbt.project_dir)
     return adapter.run(target, compile_only=compile_only, curated=pipeline_name is not None)

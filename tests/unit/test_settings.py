@@ -17,6 +17,7 @@ def test_repository_configuration_is_valid() -> None:
     assert result["contracts"] == [
         "commercial_margin",
         "customer_orders",
+        "pos_orders",
         "retail_source",
         "salesforce_customers",
         "sap_material_cogs",

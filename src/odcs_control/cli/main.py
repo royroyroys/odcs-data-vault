@@ -239,12 +239,13 @@ def _ui(args: argparse.Namespace) -> int:
 def _sandbox(args: argparse.Namespace) -> int:
     from odcs_control.application.run_sandbox import run_sandbox
 
-    result = run_sandbox(args.payload_dir, target=args.target)
+    result = run_sandbox(args.payload_dir, target=args.target, postgres=args.postgres)
     if args.output_format == "json":
         _emit(args, result)
     else:
         stages = result["stages"]
         load = stages["load"]
+        print("Transports: " + ", ".join(f"{r}={p}" for r, p in load["transports"].items()))
         print(f"dlt appended {', '.join(load['tables'])} to {args.target}:{load['dataset']}")
         for name in ("contract_test", "dbt_build", "product_contract"):
             if name not in stages:
@@ -268,8 +269,21 @@ def _preview(args: argparse.Namespace) -> int:
     from dataclasses import asdict
 
     from odcs_control.application.preview import load_samples, preview_violations
+    from odcs_control.settings import showcase_settings
 
     contract, samples = load_samples()
+    registry = showcase_settings()
+    sources = {
+        role: {
+            "platform": source.platform,
+            "owner": source.owner,
+            "pattern": source.transport.pattern,
+            "policy": source.drift_policy,
+            "collision_code": source.collision_code,
+            "feeds": source.feeds,
+        }
+        for role, source in registry.sources.items()
+    }
     results = {}
     lines = [f"{contract.name} | Local preview: selected field rules only"]
     for name, payloads in samples.items():
@@ -290,14 +304,31 @@ def _preview(args: argparse.Namespace) -> int:
     plan = {
         table.name: [
             name
-            for name in (table.dv_hub, table.related_hub, table.dv_satellite, table.dv_link)
+            for name in (
+                table.dv_hub,
+                table.related_hub,
+                table.dv_satellite,
+                table.descriptor_satellite,
+                table.dv_link,
+            )
             if name
         ]
         for table in contract.tables
     }
     if args.output_format == "json":
-        _emit(args, {"contract": contract.name, "samples": results, "warehouse_plan": plan})
+        _emit(
+            args,
+            {
+                "contract": contract.name,
+                "sources": sources,
+                "consumer": registry.consumer.role,
+                "samples": results,
+                "warehouse_plan": plan,
+            },
+        )
     else:
+        for role, binding in sources.items():
+            lines.append(f"{role}: {binding['platform']} via {binding['pattern']}")
         lines.append("Warehouse plan (no data loaded):")
         for table in contract.tables:
             lines.append(
@@ -415,7 +446,12 @@ def _parser() -> argparse.ArgumentParser:
     _command(group, "preview", _preview, "Compare sample batches locally without loading data")
     command = _command(group, "run", _sandbox, "Load payloads, gate, then transform")
     _target(command)
-    command.add_argument("payload_dir", help="Directory of *.json payloads, one per table")
+    command.add_argument("payload_dir", help="Scenario directory of registered local fixtures")
+    command.add_argument(
+        "--postgres",
+        action="store_true",
+        help="Read registered SQL feeds from local PostgreSQL instead of JSON",
+    )
 
     group = _group(commands, "runs", "Inspect local run evidence")
     _command(group, "list", _runs, "List runs")

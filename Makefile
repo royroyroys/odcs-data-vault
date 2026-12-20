@@ -12,7 +12,7 @@ export DBT_SEND_ANONYMOUS_USAGE_STATS := false
 QUICKSTART = TF_VAR_project_id="$(GCP_PROJECT)" TF_VAR_region="$(GCP_LOCATION)" $(TOFU) -chdir=terraform/examples/quickstart
 
 .PHONY: help setup source-up source-down source-reset check test test-integration preview demo ui \
-	setup-gcp gcp-up gcp-down gcp-demo-pass gcp-demo-fail demo-pass demo-fail demo-reset docs-export \
+	setup-gcp gcp-up gcp-down gcp-demo-pass gcp-demo-fail demo-pass demo-postgres demo-fail demo-reset docs-export \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
 help: ## Show available targets
@@ -81,9 +81,13 @@ gcp-down: ## Destroy the sandbox GCP environment
 docs-export: ## Export all contracts as a static HTML catalogue under .artifacts/
 	$(UV_RUN) odcs-control contracts export-html
 
-demo-pass: ## Append valid samples, gate, build and verify on DuckDB
+demo-pass: ## Exercise all transports with the zero-Docker POS snapshot on DuckDB
 	$(UV_RUN) odcs-control contracts compile
 	$(UV_RUN) --extra pipeline odcs-control sandbox run sample_data/green
+
+demo-postgres: ## Use local PostgreSQL for the store feeds alongside REST, CSV and NDJSON
+	$(UV_RUN) odcs-control contracts compile
+	$(UV_RUN) --extra pipeline odcs-control sandbox run sample_data/green --postgres
 
 demo-fail: ## Append invalid samples and exit non-zero before dbt
 	$(UV_RUN) --extra pipeline odcs-control sandbox run sample_data/red

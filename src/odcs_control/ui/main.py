@@ -9,6 +9,9 @@ from odcs_control.settings import (
     contract_locations,
     find_repo_root,
     load_environment,
+    load_policy,
+    policy_names,
+    showcase_settings,
     validate_repository,
 )
 
@@ -81,6 +84,7 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
 
 
 def _preview(ui: Any) -> None:
+    registry = showcase_settings()
     contract, samples = load_samples()
     batches = deepcopy(samples)
     columns = {
@@ -89,10 +93,46 @@ def _preview(ui: Any) -> None:
     ui.label(f"LOCAL PREVIEW  /  {len(contract.tables)} landing feeds").classes(
         "font-mono text-cyan-800"
     )
-    ui.label(f"Source contracts: {contract.name}").classes("text-slate-600")
     ui.label("Would this batch reach the vault?").classes("text-3xl font-semibold")
-    if contract.purpose:
-        ui.label(contract.purpose).classes("text-base text-slate-600")
+    with ui.grid().classes("w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"):
+        for role, source in registry.sources.items():
+            with ui.card().props("flat bordered").classes("gap-1 p-4"):
+                ui.label(role).classes("font-mono text-xs text-cyan-800")
+                ui.label(source.platform).classes("font-semibold text-lg")
+                ui.label(source.owner).classes("text-slate-600")
+                ui.label(source.transport.pattern).classes("font-mono")
+                ui.label(f"{source.collision_code} · {source.drift_policy}")
+                if source.transport.pattern == "postgres_sql":
+                    ui.label("Preview uses the JSON fallback").classes("text-xs text-slate-600")
+    consumer = registry.consumer
+    ui.label(f"{consumer.platform}: {consumer.product_contract.parent.name} · {consumer.owner}")
+
+    for source in registry.sources.values():
+        if source.transport.pattern != "postgres_sql":
+            continue
+        extra = sorted(
+            {
+                field
+                for name in source.feeds.values()
+                for row in samples["green"][name]
+                for field in row
+                if (name, field) not in columns
+            }
+        )
+        if extra:
+            with ui.row().classes("items-center"):
+                choice = ui.toggle(policy_names(), value=source.drift_policy)
+                actions = {
+                    name: load_policy(name).drift["added_columns"] for name in policy_names()
+                }
+                ui.label().bind_text_from(
+                    choice,
+                    "value",
+                    lambda name, actions=actions, fields=extra: (
+                        f"Preview only · {', '.join(fields)} → {actions[name]}"
+                    ),
+                )
+                ui.label(f"Reviewed policy stays {source.drift_policy}.").classes("text-slate-600")
 
     @ui.refreshable
     def check() -> None:
@@ -155,6 +195,7 @@ def _preview(ui: Any) -> None:
                     ("Identity", table.dv_hub),
                     ("Related", table.related_hub),
                     ("History", table.dv_satellite),
+                    ("Descriptor", table.descriptor_satellite),
                     ("Relationship", table.dv_link),
                 ):
                     if target:

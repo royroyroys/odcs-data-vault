@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import os
 from typing import Any
 
-from odcs_control.adapters.dlt_adapter import apply_resource_config, schema_from_resource_configs
+from odcs_control.adapters.dlt_adapter import (
+    apply_resource_config,
+    load,
+    schema_from_resource_configs,
+)
 from odcs_control.domain.ingestion import DltResourceConfig, project_dlt_resources
 from odcs_control.settings import (
     ConfigurationError,
@@ -32,9 +37,8 @@ def contracted_resources(
     return resources
 
 
-def run(pipeline_settings: PipelineSettings, policy: PolicySettings) -> Any:
+def run(pipeline_settings: PipelineSettings, policy: PolicySettings, target: str = "duckdb") -> Any:
     try:
-        import dlt
         from dlt.sources.sql_database import sql_database
     except ImportError as exc:
         raise RuntimeError(
@@ -49,10 +53,6 @@ def run(pipeline_settings: PipelineSettings, policy: PolicySettings) -> Any:
     for config in resources:
         apply_resource_config(source.resources[config.name], config)
     schema = schema_from_resource_configs(source.name, resources)
-    destination_pipeline = dlt.pipeline(
-        pipeline_name="retail_postgres_to_bigquery",
-        destination="bigquery",
-        dataset_name=pipeline_settings.destination.dataset,
-        progress="log",
-    )
-    return destination_pipeline.run(source, schema=schema)
+    root = find_repo_root(pipeline_settings.contract.path)
+    dataset = os.environ.get("BQ_RAW_DATASET", pipeline_settings.destination.dataset)
+    return load(root, target, dataset, pipeline_settings.name, source, schema)

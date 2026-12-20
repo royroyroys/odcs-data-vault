@@ -3,86 +3,23 @@
 from __future__ import annotations
 
 import json
-import os
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
-from odcs_control.adapters.dataform_adapter import DataformAdapter
-from odcs_control.adapters.dlt_adapter import apply_resource_config, schema_from_resource_configs
+from odcs_control.adapters.datacontract_adapter import CommandResult
+from odcs_control.adapters.dlt_adapter import (
+    apply_resource_config,
+    load,
+    schema_from_resource_configs,
+)
 from odcs_control.application.compile_contracts import showcase_path
+from odcs_control.application.run_transformation import run_transformation
+from odcs_control.application.verify_alignment import verify_products, verify_raw
 from odcs_control.domain.compile import compile_contract
 from odcs_control.domain.ingestion import project_dlt_resources
-from odcs_control.settings import ContractLocation, find_repo_root
+from odcs_control.settings import find_repo_root
 
-CREDENTIALS_PATH = "dataform/.df-credentials.json"
-WORKFLOW_SETTINGS_PATH = "dataform/workflow_settings.yaml"
-CONTRACTS_JSON_PATH = "dataform/includes/contracts.json"
 type Payloads = dict[str, list[dict[str, Any]]]
-
-
-def resolve_project(environ: Mapping[str, str] | None = None) -> str:
-    """Resolve the sandbox GCP project from the environment."""
-    env = os.environ if environ is None else environ
-    project = env.get("GCP_PROJECT") or env.get("GCP_PROJECT_ID")
-    if not project or project == "your-gcp-project":
-        raise ValueError(
-            "Set GCP_PROJECT (or GCP_PROJECT_ID) to your sandbox project before running "
-            "the demo, for example: export GCP_PROJECT=my-sandbox-project"
-        )
-    return project
-
-
-def configure_dataform(root: Path, project: str, location: str = "US") -> dict[str, Any]:
-    """Point the local Dataform checkout at the sandbox project.
-
-    Writes the gitignored .df-credentials.json (ADC-based) and rewrites
-    workflow_settings.yaml defaultProject. Restore the placeholder afterwards
-    with `git checkout -- dataform/workflow_settings.yaml` if desired.
-    """
-    credentials = root / CREDENTIALS_PATH
-    credentials.write_text(
-        json.dumps({"projectId": project, "location": location}, indent=2) + "\n",
-        encoding="utf-8",
-    )
-
-    settings_path = root / WORKFLOW_SETTINGS_PATH
-    settings = yaml.safe_load(settings_path.read_text(encoding="utf-8"))
-    changed = (
-        settings.get("defaultProject") != project or settings.get("defaultLocation") != location
-    )
-    settings["defaultProject"] = project
-    settings["defaultLocation"] = location
-    settings_path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
-
-    return {
-        "credentials": str(credentials.relative_to(root)),
-        "workflow_settings": str(settings_path.relative_to(root)),
-        "project": project,
-        "location": location,
-        "settings_changed": bool(changed),
-    }
-
-
-def sandbox_actions(root: Path, project: str) -> list[str]:
-    """Fully qualified generated actions, so curated models never run in the sandbox."""
-    data = json.loads((root / CONTRACTS_JSON_PATH).read_text(encoding="utf-8"))
-    actions: list[str] = []
-    for contract in data["contracts"]:
-        staging = f"{contract['dataset']}_staging"
-        vault = f"{contract['dataset']}_raw_vault"
-        for table in contract["tables"]:
-            actions.append(f"{project}.{staging}.stg_{table['name']}")
-            actions.append(f"{project}.{vault}.{table['hub']}")
-            actions.append(f"{project}.{vault}.{table['satellite']}")
-            if table.get("link"):
-                actions.append(f"{project}.{vault}.{table['link']}")
-            actions.append(f"{project}.{vault}.{table['hub']}_unique")
-            actions.append(f"{project}.{vault}.{table['hub']}_hk_not_null")
-    return actions
 
 
 def read_payloads(payload_dir: Path) -> Payloads:
@@ -105,6 +42,7 @@ def _load_append_only(
     dataset: str,
     contract_path: Path,
     root: Path,
+    target: str,
 ) -> list[str]:
     try:
         import dlt
@@ -118,59 +56,47 @@ def _load_append_only(
         for config in project_dlt_resources(contract_path, root, tuple(payloads))
     }
     schema = schema_from_resource_configs("odcs_sandbox", tuple(configs.values()))
-    pipeline = dlt.pipeline(
-        pipeline_name="odcs_sandbox",
-        destination="bigquery",
-        dataset_name=dataset,
-        progress="log",
-    )
-    loaded: list[str] = []
+    resources = []
     for table, rows in payloads.items():
         config = configs[table]
         resource = dlt.resource(rows, name=config.name)
         apply_resource_config(resource, config)
-        pipeline.run(resource, schema=schema)
-        loaded.append(table)
-    return loaded
+        resources.append(resource)
+    load(root, target, dataset, "odcs_sandbox", resources, schema)
+    return list(payloads)
 
 
-def run_sandbox(payload_dir: str, root: Path | None = None) -> dict[str, Any]:
-    """Configure, load payloads, run the contract gate, and only then transform."""
+def run_sandbox(
+    payload_dir: str, root: Path | None = None, target: str = "duckdb"
+) -> dict[str, Any]:
+    """Load dated fixtures, gate landing, build the vault and check the mart."""
     root = root or find_repo_root()
-    project = resolve_project()
-    location = os.environ.get("GCP_LOCATION", "US")
-
     stages: dict[str, Any] = {}
-    stages["configure"] = configure_dataform(root, project, location)
-
     payloads = read_payloads(root / payload_dir)
 
     contract_path = showcase_path(root)
-    compiled = compile_contract(contract_path, root=root)
+    compiled = compile_contract(contract_path, root=root, target=target)
 
     unknown = sorted(set(payloads) - {table.name for table in compiled.tables})
     if unknown:
         raise ValueError(f"Payload tables missing from the showcase contract: {', '.join(unknown)}")
 
-    loaded = _load_append_only(payloads, compiled.dataset, contract_path, root)
-    stages["load"] = {"dataset": compiled.dataset, "tables": loaded}
+    loaded = _load_append_only(payloads, compiled.dataset, contract_path, root, target)
+    stages["load"] = {"target": target, "dataset": compiled.dataset, "tables": loaded}
 
-    contract = ContractLocation(
-        name=compiled.name,
-        path=contract_path,
-        servers={"bigquery": "bigquery"},
-    )
-    test_result = DataContractAdapter().test(contract, "bigquery")
+    test_result = verify_raw(None, target, root)
     stages["contract_test"] = _stage(test_result)
     if not test_result.succeeded:
-        stages["halted"] = "Contract test failed; Dataform was not executed."
+        stages["halted"] = "Contract test failed; dbt was not executed."
         return {"status": "failed", "stages": stages}
 
-    actions = sandbox_actions(root, project)
-    run_result = DataformAdapter(root / "dataform").run(actions)
-    stages["dataform_run"] = _stage(run_result)
-    stages["dataform_actions"] = actions
+    run_result = run_transformation(target=target, root=root)
+    stages["dbt_build"] = _stage(run_result)
     if not run_result.succeeded:
+        return {"status": "failed", "stages": stages}
+    verify = verify_products(None, target, root)
+    stages["product_contract"] = _stage(verify)
+    if not verify.succeeded:
         return {"status": "failed", "stages": stages}
     return {"status": "succeeded", "stages": stages}
 

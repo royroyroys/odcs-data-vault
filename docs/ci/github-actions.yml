@@ -38,27 +38,17 @@ jobs:
         with:
           version: "0.14.0"
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "26.15.1"
-
-      - uses: hashicorp/setup-opentofu@v4
+      - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: "1.13.12"
 
-      - name: Python toolchain
+      - name: Python, datacontract and dbt-oss
         run: |
-          uv sync --all-extras
-          uv tool install --force --python 3.15 --constraints tooling/requirements.txt "datacontract-cli[bigquery,postgres]"
+          make setup
+          uv tool dir --bin >> "$GITHUB_PATH"
 
-      - name: Dataform CLI
-        run: npm install --no-package-lock
-
-      - name: Contract lint
-        run: uv run odcs-control contracts lint
-
-      - name: Compiled artefacts are fresh
-        run: uv run odcs-control contracts compile --check
+      - name: Lint, freshness, unit and DuckDB E2E (green, replay, history, red), dbt and OpenTofu
+        run: make check
 
       - name: Contract compatibility
         if: github.event_name == 'pull_request'
@@ -71,17 +61,6 @@ jobs:
             uv run odcs-control contracts breaking --contract "$contract" --against "origin/$BASE_BRANCH"
           done
 
-      - name: Ruff
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
-
-      - name: Type check
-        run: uv run ty check
-
-      - name: Unit tests
-        run: uv run pytest tests/unit
-
       - name: PostgreSQL integration and source contract tests
         env:
           RETAIL_POSTGRES_URL: postgresql://retail:retail@localhost:5432/retail_source
@@ -92,16 +71,5 @@ jobs:
           DATACONTRACT_POSTGRES_DATABASE: retail_source
           DATACONTRACT_POSTGRES_SCHEMA: retail
         run: |
-          uv run pytest tests/integration -m integration
+          make test-integration
           uv run odcs-control contracts test --contract retail_source --server postgres
-
-      - name: Dataform compile
-        run: cd dataform && ../node_modules/.bin/dataform compile
-
-      - name: OpenTofu format and validation
-        run: |
-          tofu -chdir=terraform fmt -check -recursive
-          for root in bootstrap environments/dev environments/ephemeral examples/quickstart; do
-            tofu -chdir="terraform/${root}" init -backend=false -input=false
-            tofu -chdir="terraform/${root}" validate
-          done

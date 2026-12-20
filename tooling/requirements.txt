@@ -1,1 +1,2 @@
-datacontract-cli[bigquery,postgres]==1.3.0
+datacontract-cli==1.3.0
+dbt-oss==2.0.15

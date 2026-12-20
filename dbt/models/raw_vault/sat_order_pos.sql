@@ -2,18 +2,17 @@
 {{ config(enabled=not var('curated', false)) }}
 with observations as (
     select *,
-        lag(hashdiff) over (partition by sku, dc_code order by _load_id) as previous_hashdiff
-    from {{ ref('stg_sap_material_cogs') }}
+        lag(hashdiff) over (partition by order_hk order by _load_id) as previous_hashdiff
+    from {{ ref('stg_pos_orders') }}
 )
 select
-    product_hk, hashdiff,
-    matnr, sku, dc_code, landed_unit_cogs_aud, snapshot_timestamp,
+    order_hk, customer_hk, hashdiff, customer_id, channel, financial_status, is_cancelled, gross_order_total_aud, shipping_aud, updated_at,
     _record_source, _load_dts, _load_id
 from observations as incoming
 where hashdiff is distinct from previous_hashdiff
 {% if dv_incremental() %}
     and not exists (
         select 1 from {{ this }} as prior
-        where prior.sku = incoming.sku and prior.dc_code = incoming.dc_code and prior._load_id = incoming._load_id
+        where prior.order_hk = incoming.order_hk and prior._load_id = incoming._load_id
     )
 {% endif %}

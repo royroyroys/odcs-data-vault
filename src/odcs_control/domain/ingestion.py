@@ -59,6 +59,10 @@ class PropertyIngestionProperties(SemanticModel):
 
 
 class DataVaultProperties(SemanticModel):
+    descriptor_satellite: str | None = Field(
+        default=None, alias="dv.descriptorSatellite", min_length=1
+    )
+    descriptor_column: str | None = Field(default=None, alias="dv.descriptorColumn", min_length=1)
     hub: str | None = Field(default=None, alias="dv.hub", min_length=1)
     hub_key: str | None = Field(default=None, alias="dv.hubKey", min_length=1)
     related_hub: str | None = Field(default=None, alias="dv.relatedHub", min_length=1)
@@ -259,7 +263,12 @@ def _parse_object(
             raise ContractSemanticError(
                 f"{_location(path, logical_name)}: need dv.link, dv.relatedHub and dv.relatedKey"
             )
-        for key in (data_vault.hub_key, data_vault.related_key):
+        if bool(data_vault.descriptor_satellite) != bool(data_vault.descriptor_column):
+            raise ContractSemanticError(
+                f"{_location(path, logical_name)}: "
+                "need dv.descriptorSatellite and dv.descriptorColumn"
+            )
+        for key in (data_vault.hub_key, data_vault.related_key, data_vault.descriptor_column):
             if key and key not in {prop.name for prop in properties}:
                 raise ContractSemanticError(
                     f"{_location(path, logical_name)}: undeclared vault key {key!r}"

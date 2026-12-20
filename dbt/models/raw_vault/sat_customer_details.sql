@@ -6,8 +6,7 @@ with observations as (
     from {{ ref('stg_customers') }}
 )
 select
-    customer_hk, hashdiff,
-    email, updated_at,
+    customer_hk, hashdiff, email, updated_at,
     _record_source, _load_dts, _load_id
 from observations as incoming
 where hashdiff is distinct from previous_hashdiff

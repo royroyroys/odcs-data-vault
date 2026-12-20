@@ -6,6 +6,7 @@ select
     {{ dv_fingerprint(['order_id', 'sku', 'dc_code', 'net_quantity', 'gross_line_total_aud', 'discount_amount_aud', 'refund_amount_aud', 'net_merchandise_sales_ex_gst', 'is_gift_card'], types={'gross_line_total_aud': 'number', 'discount_amount_aud': 'number', 'refund_amount_aud': 'number', 'net_merchandise_sales_ex_gst': 'number'}) }} as hashdiff,
     order_line_id,
     order_id,
+    product_name,
     sku,
     dc_code,
     net_quantity,

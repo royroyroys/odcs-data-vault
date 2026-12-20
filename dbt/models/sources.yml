@@ -6,7 +6,51 @@ sources:
   tables:
   - name: customers
   - name: orders
+  - name: pos_order_lines
+    config:
+      meta:
+        role: commerce_pos
+        platform: Store POS / OMS
+        pattern: postgres_sql
+        collision_code: POS
+        drift_policy: controlled
+  - name: pos_orders
+    config:
+      meta:
+        role: commerce_pos
+        platform: Store POS / OMS
+        pattern: postgres_sql
+        collision_code: POS
+        drift_policy: controlled
   - name: salesforce_customers
+    config:
+      meta:
+        role: crm
+        platform: Salesforce CRM & Loyalty
+        pattern: ndjson_export
+        collision_code: SFDC
+        drift_policy: availability
   - name: sap_material_cogs
+    config:
+      meta:
+        role: erp
+        platform: SAP S/4HANA
+        pattern: csv_batch
+        collision_code: SAP
+        drift_policy: strict
   - name: shopify_order_lines
+    config:
+      meta:
+        role: commerce_online
+        platform: Shopify Plus
+        pattern: rest_api
+        collision_code: SHOP
+        drift_policy: controlled
   - name: shopify_orders
+    config:
+      meta:
+        role: commerce_online
+        platform: Shopify Plus
+        pattern: rest_api
+        collision_code: SHOP
+        drift_policy: controlled

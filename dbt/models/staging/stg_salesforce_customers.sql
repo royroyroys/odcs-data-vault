@@ -2,9 +2,10 @@
 {{ config(enabled=not var('curated', false)) }}
 select
     {{ dv_fingerprint(['sf_contact_id'], 'SFDC') }} as customer_hk,
-    {{ dv_fingerprint(['shopify_customer_ref', 'email_sha256', 'loyalty_tier', 'marketing_opt_in']) }} as hashdiff,
+    {{ dv_fingerprint(['shopify_customer_ref', 'pos_customer_ref', 'email_sha256', 'loyalty_tier', 'marketing_opt_in']) }} as hashdiff,
     sf_contact_id,
     shopify_customer_ref,
+    pos_customer_ref,
     email_sha256,
     loyalty_tier,
     marketing_opt_in,

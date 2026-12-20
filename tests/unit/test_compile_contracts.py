@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
 import yaml
 
 from odcs_control.application.compile_contracts import compile_showcase
@@ -15,7 +16,7 @@ from odcs_control.domain.compile import (
     sanitize_label,
 )
 
-SHOWCASE = Path("contracts/showcase/shopify_orders/contract.odcs.yaml")
+SHOWCASE = Path("contracts/sources/shopify/contract.odcs.yaml")
 
 
 def test_interpolate_defaults_and_environment():
@@ -59,8 +60,9 @@ def test_compile_contract_reads_showcase():
 
 
 def _showcase_root(tmp_path: Path) -> Path:
-    shutil.copytree("contracts/showcase", tmp_path / "contracts/showcase")
+    shutil.copytree("contracts/sources", tmp_path / "contracts/sources")
     shutil.copytree("config/policies", tmp_path / "config/policies")
+    shutil.copy("config/showcase.yaml", tmp_path / "config/showcase.yaml")
     return tmp_path
 
 
@@ -71,14 +73,14 @@ def test_preview_uses_the_reviewed_threshold_not_the_sample_colour(tmp_path: Pat
     contract = yaml.safe_load(path.read_text(encoding="utf-8"))
     orders = next(obj for obj in contract["schema"] if obj["name"] == "shopify_orders")
     total = next(prop for prop in orders["properties"] if prop["name"] == "gross_order_total_aud")
-    total["logicalTypeOptions"]["minimum"] = 60
+    total["logicalTypeOptions"]["minimum"] = 90
     path.write_text(yaml.safe_dump(contract), encoding="utf-8")
 
     compiled, samples = load_samples(root)
     issues = preview_violations(compiled, samples["green"])
     assert [(issue.key, issue.value) for issue in issues] == [
-        ("order_id=5002", 55),
-        ("order_id=5006", 55),
+        ("order_id=5004", 88),
+        ("order_id=5005", 88),
     ]
 
 
@@ -118,7 +120,7 @@ def test_compile_showcase_is_deterministic(tmp_path):
     tfvars = json.loads(snapshot[0])
     assert tfvars["landing_dataset"] == "odcs_demo"
     tables = tfvars["landing_tables"]
-    assert len(tables) == 4
+    assert len(tables) == 6
     assert tables["shopify_order_lines"]["labels"]["contract"] == "shopify_orders"
     assert tables["sap_material_cogs"]["labels"]["domain"] == "supply_chain"
     customers_schema = tables["salesforce_customers"]["schema"]
@@ -127,7 +129,10 @@ def test_compile_showcase_is_deterministic(tmp_path):
 
     source = yaml.safe_load(snapshot[1])["sources"][0]
     assert {t["name"] for t in source["tables"]} == tables.keys()
-    assert len(outputs) == 16
+    header = next(t for t in source["tables"] if t["name"] == "pos_orders")
+    assert header["config"]["meta"]["role"] == "commerce_pos"
+    assert header["config"]["meta"]["collision_code"] == "POS"
+    assert len(outputs) == 29
     models = {model["name"]: model for model in yaml.safe_load(snapshot[-1])["models"]}
     link = models["lnk_order_customer"]
     assert link["columns"][0]["data_tests"] == ["not_null", "unique"]
@@ -143,3 +148,33 @@ def test_compile_showcase_is_deterministic(tmp_path):
     assert compile_showcase(root, check=True)["stale"] == [str(orphan.relative_to(root))]
     compile_showcase(root)
     assert not orphan.exists()
+
+
+def test_registry_cannot_override_reviewed_policy_or_identity(tmp_path: Path) -> None:
+    root = _showcase_root(tmp_path)
+    path = root / "config/showcase.yaml"
+    original = path.read_text()
+    for before, after in [("strict", "controlled"), ("SAP", "ALT")]:
+        path.write_text(original.replace(before, after))
+        with pytest.raises(ValueError, match="differs from ODCS"):
+            compile_showcase(root)
+    assert not (root / "dbt").exists()
+
+
+def test_replacing_cost_provider_changes_only_the_edge(tmp_path: Path) -> None:
+    root = _showcase_root(tmp_path)
+    compile_showcase(root)
+    models = root / "dbt/models"
+    old = models / "raw_vault/sat_product_sap.sql"
+    assert old.is_file()
+    source = root / "contracts/sources/sap/contract.odcs.yaml"
+    replacement = root / "contracts/sources/alternative/contract.odcs.yaml"
+    replacement.parent.mkdir()
+    registry = root / "config/showcase.yaml"
+    for path, dest in [(source, replacement), (registry, registry)]:
+        dest.write_text(path.read_text().replace("sap", "alternative").replace("SAP", "ALT"))
+    compile_showcase(root)
+    assert not old.exists()
+    assert "sat_product_alternative" in (models / "staging/int_costs.sql").read_text()
+    assert "'ALT'" in (models / "staging/stg_alternative_material_cogs.sql").read_text()
+    assert "sap_material_cogs" not in (models / "sources.yml").read_text()

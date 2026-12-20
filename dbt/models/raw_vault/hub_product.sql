@@ -2,10 +2,13 @@
 {{ config(enabled=not var('curated', false)) }}
 with candidates as (
     select product_hk, trim({{ dv_text('sku') }}) as sku, _record_source, _load_dts, _load_id
-    from {{ ref('stg_sap_material_cogs') }}
+    from {{ ref('stg_shopify_order_lines') }}
     union all
     select product_hk, trim({{ dv_text('sku') }}) as sku, _record_source, _load_dts, _load_id
-    from {{ ref('stg_shopify_order_lines') }}
+    from {{ ref('stg_pos_order_lines') }}
+    union all
+    select product_hk, trim({{ dv_text('sku') }}) as sku, _record_source, _load_dts, _load_id
+    from {{ ref('stg_sap_material_cogs') }}
 )
 select *
 from candidates as incoming

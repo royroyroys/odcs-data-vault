@@ -99,6 +99,8 @@ class CompiledTable:
     hub_key: str = ""
     related_hub: str = ""
     related_key: str = ""
+    descriptor_satellite: str = ""
+    descriptor_column: str = ""
     drift_policy: str = ""
     upper_bounds: tuple[tuple[str, str], ...] = ()
 
@@ -184,6 +186,8 @@ def compile_contract(
                 hub_key=data_vault.hub_key or "",
                 related_hub=data_vault.related_hub or "",
                 related_key=data_vault.related_key or "",
+                descriptor_satellite=data_vault.descriptor_satellite or "",
+                descriptor_column=data_vault.descriptor_column or "",
                 drift_policy=semantics.ingestion.drift_policy if semantics.ingestion else "",
                 upper_bounds=tuple(bounds),
             )

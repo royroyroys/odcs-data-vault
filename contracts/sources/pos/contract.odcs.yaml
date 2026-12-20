@@ -47,6 +47,15 @@ schema:
             GROUP BY _dlt_load_id, order_id HAVING COUNT(*) > 1
           ) AS duplicates
         mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Repeated orders must agree on the customer segment in each snapshot.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, customer_id FROM ${DATASET_PREFIX:-odcs_demo}.pos_orders
+            GROUP BY _dlt_load_id, customer_id HAVING COUNT(DISTINCT customer_segment) > 1
+          ) AS conflicts
+        mustBe: 0
     properties:
       - name: order_id
         logicalType: integer
@@ -111,6 +120,15 @@ schema:
             SELECT _dlt_load_id, order_line_id FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines
             GROUP BY _dlt_load_id, order_line_id HAVING COUNT(*) > 1
           ) AS duplicates
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Each product must have a single name per snapshot.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, TRIM(sku) FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines
+            GROUP BY _dlt_load_id, TRIM(sku) HAVING COUNT(DISTINCT product_name) > 1
+          ) AS conflicts
         mustBe: 0
       - type: sql
         dimension: consistency

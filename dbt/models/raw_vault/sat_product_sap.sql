@@ -2,18 +2,17 @@
 {{ config(enabled=not var('curated', false)) }}
 with observations as (
     select *,
-        lag(hashdiff) over (partition by customer_hk order by _load_id) as previous_hashdiff
-    from {{ ref('stg_salesforce_customers') }}
+        lag(hashdiff) over (partition by sku, dc_code order by _load_id) as previous_hashdiff
+    from {{ ref('stg_sap_material_cogs') }}
 )
 select
-    customer_hk, hashdiff,
-    shopify_customer_ref, email_sha256, loyalty_tier, marketing_opt_in,
+    product_hk, hashdiff, matnr, sku, dc_code, landed_unit_cogs_aud, snapshot_timestamp,
     _record_source, _load_dts, _load_id
 from observations as incoming
 where hashdiff is distinct from previous_hashdiff
 {% if dv_incremental() %}
     and not exists (
         select 1 from {{ this }} as prior
-        where prior.customer_hk = incoming.customer_hk and prior._load_id = incoming._load_id
+        where prior.sku = incoming.sku and prior.dc_code = incoming.dc_code and prior._load_id = incoming._load_id
     )
 {% endif %}

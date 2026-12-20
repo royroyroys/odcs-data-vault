@@ -6,6 +6,7 @@ select
     {{ dv_fingerprint(['customer_id', 'channel', 'financial_status', 'is_cancelled', 'gross_order_total_aud', 'shipping_aud', 'updated_at'], types={'gross_order_total_aud': 'number', 'shipping_aud': 'number', 'updated_at': 'timestamp'}) }} as hashdiff,
     order_id,
     customer_id,
+    customer_segment,
     channel,
     financial_status,
     is_cancelled,

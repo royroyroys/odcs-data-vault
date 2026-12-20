@@ -12,11 +12,14 @@ where not exists (select 1 from {{ this }} as prior where prior.customer_hk = in
 qualify row_number() over (partition by customer_hk order by _load_id) = 1
 {% else %}
 with candidates as (
-    select customer_hk, trim({{ dv_text('sf_contact_id') }}) as customer_bk, _record_source, _load_dts, _load_id
-    from {{ ref('stg_salesforce_customers') }}
-    union all
     select customer_hk, trim({{ dv_text('customer_id') }}) as customer_bk, _record_source, _load_dts, _load_id
     from {{ ref('stg_shopify_orders') }}
+    union all
+    select customer_hk, trim({{ dv_text('customer_id') }}) as customer_bk, _record_source, _load_dts, _load_id
+    from {{ ref('stg_pos_orders') }}
+    union all
+    select customer_hk, trim({{ dv_text('sf_contact_id') }}) as customer_bk, _record_source, _load_dts, _load_id
+    from {{ ref('stg_salesforce_customers') }}
 )
 select *
 from candidates as incoming

@@ -29,7 +29,7 @@ from odcs_control.settings import (
 
 ROOT = find_repo_root()
 SOURCE = ROOT / "contracts/sources/retail_postgres/contract.odcs.yaml"
-SHOWCASE = ROOT / "contracts/showcase/shopify_orders/contract.odcs.yaml"
+SHOWCASE = ROOT / "contracts/sources/shopify/contract.odcs.yaml"
 
 
 def _write_contract(
@@ -315,14 +315,17 @@ def test_curated_pipeline_uses_contract_policy_and_retains_cli_confirmation() ->
 
 
 def test_showcase_compilation_validates_namespaced_metadata(tmp_path: Path) -> None:
-    target = tmp_path / "contracts/showcase/shopify_orders"
-    target.mkdir(parents=True)
-    shutil.copy(SHOWCASE, target / "contract.odcs.yaml")
-    shutil.copytree(ROOT / "config/policies", tmp_path / "config/policies")
+    shutil.copytree(ROOT / "contracts", tmp_path / "contracts")
+    shutil.copytree(ROOT / "config", tmp_path / "config")
 
     result = compile_showcase(root=tmp_path, environ={})
 
-    assert result["contracts"] == ["shopify_orders"]
+    assert result["contracts"] == [
+        "shopify_orders",
+        "pos_orders",
+        "sap_material_cogs",
+        "salesforce_customers",
+    ]
     assert result["stale"] == []
 
 

@@ -3,6 +3,9 @@
 with candidates as (
     select {{ dv_fingerprint(['order_hk', 'customer_hk']) }} as order_customer_hk, order_hk, customer_hk, _record_source, _load_dts, _load_id
     from {{ ref('stg_shopify_orders') }}
+    union all
+    select {{ dv_fingerprint(['order_hk', 'customer_hk']) }} as order_customer_hk, order_hk, customer_hk, _record_source, _load_dts, _load_id
+    from {{ ref('stg_pos_orders') }}
 )
 select *
 from candidates as incoming

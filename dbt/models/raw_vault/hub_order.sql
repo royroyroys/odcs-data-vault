@@ -12,8 +12,11 @@ where not exists (select 1 from {{ this }} as prior where prior.order_hk = incom
 qualify row_number() over (partition by order_hk order by _load_id) = 1
 {% else %}
 with candidates as (
-    select order_hk, order_id, _record_source, _load_dts, _load_id
+    select order_hk, trim({{ dv_text('order_id') }}) as order_id, _record_source, _load_dts, _load_id
     from {{ ref('stg_shopify_orders') }}
+    union all
+    select order_hk, trim({{ dv_text('order_id') }}) as order_id, _record_source, _load_dts, _load_id
+    from {{ ref('stg_pos_orders') }}
 )
 select *
 from candidates as incoming

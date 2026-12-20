@@ -188,6 +188,18 @@ def pipeline_contracts(pipeline: PipelineSettings) -> tuple[ContractLocation, Co
     )
 
 
+def showcase_settings(root: Path | None = None) -> DbtSettings:
+    root = root or find_repo_root()
+    path = root / "config/showcase.yaml"
+    dbt = _parse(DbtSettings, _read_yaml(path), path)
+    return dbt.model_copy(
+        update={
+            "project_dir": root / dbt.project_dir,
+            "product_contract": root / dbt.product_contract,
+        }
+    )
+
+
 def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
     root = root or find_repo_root()
     locations: dict[str, ContractLocation] = {}
@@ -195,9 +207,12 @@ def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
         source, product = pipeline_contracts(load_pipeline(pipeline_name, root))
         locations[source.name] = source
         locations[product.name] = product
-    for path in sorted((root / "contracts" / "showcase").glob("*/contract.odcs.yaml")):
+    sources = sorted((root / "contracts/showcase").glob("*/contract.odcs.yaml"))
+    for path in [*sources, showcase_settings(root).product_contract]:
         document = _read_yaml(path)
         name = str(document.get("name") or path.parent.name)
+        if name in locations:
+            raise ConfigurationError(f"Duplicate contract name: {name}")
         locations[name] = ContractLocation(
             name=name, path=path, servers={"duckdb": "duckdb", "bigquery": "bigquery"}
         )

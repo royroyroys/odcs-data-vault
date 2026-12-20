@@ -75,6 +75,9 @@ class CompiledColumn:
     description: str = ""
     allowed_values: tuple[object, ...] = ()
     minimum: int | float | None = None
+    exclusive_minimum: int | float | None = None
+    pattern: str | None = None
+    restricted: bool = False
 
     def as_tfvars(self) -> dict[str, str]:
         entry = {"name": self.name, "type": self.type, "mode": self.mode}
@@ -93,6 +96,11 @@ class CompiledTable:
     dv_hub: str = ""
     dv_satellite: str = ""
     dv_link: str = ""
+    hub_key: str = ""
+    related_hub: str = ""
+    related_key: str = ""
+    drift_policy: str = ""
+    upper_bounds: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -146,10 +154,23 @@ def compile_contract(
                 description=str(prop.description or ""),
                 allowed_values=tuple(item.value for item in prop.enum or []),
                 minimum=(prop.logicalTypeOptions or {}).get("minimum"),
+                exclusive_minimum=(prop.logicalTypeOptions or {}).get("exclusiveMinimum"),
+                pattern=(prop.logicalTypeOptions or {}).get("pattern"),
+                restricted=prop.classification == "restricted",
             )
             for prop, prop_semantics in zip(obj.properties or [], semantics.properties, strict=True)
         )
         business_keys = tuple(prop.name for prop in semantics.properties if prop.primary_key)
+        # Only preview simple zero-violation column comparisons; never execute SQL locally.
+        bounds = []
+        for rule in obj.quality or []:
+            if rule.type != "sql" or rule.mustBe != 0:
+                continue
+            match = re.fullmatch(
+                r"SELECT COUNT\(\*\) FROM \S+ WHERE (\w+) > (\w+)", rule.query or "", re.I
+            )
+            if match:
+                bounds.append((match[1], match[2]))
         tables.append(
             CompiledTable(
                 name=semantics.name,
@@ -160,6 +181,11 @@ def compile_contract(
                 dv_hub=str(data_vault.hub),
                 dv_satellite=str(data_vault.satellite),
                 dv_link=str(data_vault.link or ""),
+                hub_key=data_vault.hub_key or "",
+                related_hub=data_vault.related_hub or "",
+                related_key=data_vault.related_key or "",
+                drift_policy=semantics.ingestion.drift_policy if semantics.ingestion else "",
+                upper_bounds=tuple(bounds),
             )
         )
 

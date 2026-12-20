@@ -1,3 +1,4 @@
+{{ config(enabled=var('curated', false)) }}
 -- The order Satellite identifies the current customer even after a reassignment.
 with current_customer as (
     select customer_hk, email

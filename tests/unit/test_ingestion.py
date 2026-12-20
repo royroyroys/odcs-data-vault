@@ -29,7 +29,7 @@ from odcs_control.settings import (
 
 ROOT = find_repo_root()
 SOURCE = ROOT / "contracts/sources/retail_postgres/contract.odcs.yaml"
-SHOWCASE = ROOT / "contracts/showcase/sandbox_retail/contract.odcs.yaml"
+SHOWCASE = ROOT / "contracts/showcase/shopify_orders/contract.odcs.yaml"
 
 
 def _write_contract(
@@ -292,13 +292,15 @@ def test_adapter_applies_only_supported_dlt_hints(tmp_path: Path) -> None:
 
 def test_schema_seeding_allows_reviewed_first_load_with_frozen_tables() -> None:
     pytest.importorskip("dlt")
-    config = project_dlt_resources(SHOWCASE, ROOT, ("customers",))[0]
+    config = project_dlt_resources(SHOWCASE, ROOT, ("shopify_orders",))[0]
 
-    schema = schema_from_resource_configs("sandbox_retail", (config,))
+    schema = schema_from_resource_configs("shopify_orders", (config,))
 
-    assert not schema.is_new_table("customers")
+    assert not schema.is_new_table("shopify_orders")
     assert schema.is_new_table("uncontracted")
-    assert set(schema.tables["customers"]["columns"]) == {column.name for column in config.columns}
+    assert set(schema.tables["shopify_orders"]["columns"]) == {
+        column.name for column in config.columns
+    }
 
 
 def test_curated_pipeline_uses_contract_policy_and_retains_cli_confirmation() -> None:
@@ -313,14 +315,14 @@ def test_curated_pipeline_uses_contract_policy_and_retains_cli_confirmation() ->
 
 
 def test_showcase_compilation_validates_namespaced_metadata(tmp_path: Path) -> None:
-    target = tmp_path / "contracts/showcase/sandbox_retail"
+    target = tmp_path / "contracts/showcase/shopify_orders"
     target.mkdir(parents=True)
     shutil.copy(SHOWCASE, target / "contract.odcs.yaml")
     shutil.copytree(ROOT / "config/policies", tmp_path / "config/policies")
 
     result = compile_showcase(root=tmp_path, environ={})
 
-    assert result["contracts"] == ["sandbox_retail"]
+    assert result["contracts"] == ["shopify_orders"]
     assert result["stale"] == []
 
 

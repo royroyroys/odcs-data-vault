@@ -6,3 +6,7 @@ sources:
   tables:
   - name: customers
   - name: orders
+  - name: salesforce_customers
+  - name: sap_material_cogs
+  - name: shopify_order_lines
+  - name: shopify_orders

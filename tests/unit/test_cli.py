@@ -28,14 +28,14 @@ def test_preview_compares_real_batches_without_cloud_configuration(monkeypatch) 
     assert exit_code == 0, error
     preview = json.loads(output)
     samples = preview["samples"]
-    assert "link_customer_order" in preview["warehouse_plan"]["orders"]
-    assert samples["green"] == {"decision": "PASS", "rows": 6, "violations": []}
+    assert "lnk_order_customer" in preview["warehouse_plan"]["shopify_orders"]
+    assert samples["green"] == {"decision": "PASS", "rows": 19, "violations": []}
     assert samples["red"]["decision"] == "STOP"
     assert [
         (issue["key"], issue["field"], issue["value"]) for issue in samples["red"]["violations"]
     ] == [
-        ("order_id=9001", "order_status", "teleported"),
-        ("order_id=9002", "order_total", -19.99),
+        ("order_id=9002", "financial_status", "settled"),
+        ("order_line_id=901", "discount_amount_aud", 1100),
     ]
 
 

@@ -60,6 +60,9 @@ class PropertyIngestionProperties(SemanticModel):
 
 class DataVaultProperties(SemanticModel):
     hub: str | None = Field(default=None, alias="dv.hub", min_length=1)
+    hub_key: str | None = Field(default=None, alias="dv.hubKey", min_length=1)
+    related_hub: str | None = Field(default=None, alias="dv.relatedHub", min_length=1)
+    related_key: str | None = Field(default=None, alias="dv.relatedKey", min_length=1)
     satellite: str | None = Field(default=None, alias="dv.satellite", min_length=1)
     link: str | None = Field(default=None, alias="dv.link", min_length=1)
     record_source: str | None = Field(default=None, alias="dv.recordSource", min_length=1)
@@ -251,6 +254,16 @@ def _parse_object(
                 f"{_location(path, logical_name)}: Data Vault compilation requires "
                 + ", ".join(missing)
             )
+        relationship = (data_vault.related_hub, data_vault.related_key)
+        if any(relationship) and not all((*relationship, data_vault.link)):
+            raise ContractSemanticError(
+                f"{_location(path, logical_name)}: need dv.link, dv.relatedHub and dv.relatedKey"
+            )
+        for key in (data_vault.hub_key, data_vault.related_key):
+            if key and key not in {prop.name for prop in properties}:
+                raise ContractSemanticError(
+                    f"{_location(path, logical_name)}: undeclared vault key {key!r}"
+                )
         if ingestion and ingestion.write_disposition != "append":
             raise ContractSemanticError(
                 f"{_location(path, logical_name)}: Data Vault raw landing requires "

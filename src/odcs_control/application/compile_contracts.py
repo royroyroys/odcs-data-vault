@@ -14,22 +14,35 @@ SHOWCASE_GLOB = "showcase/*/contract.odcs.yaml"
 TFVARS_PATH = "terraform/examples/quickstart/generated_contracts.auto.tfvars.json"
 
 
-def showcase_path(root: Path) -> Path:
+def showcase_paths(root: Path) -> list[Path]:
     paths = sorted((root / "contracts").glob(SHOWCASE_GLOB))
-    if len(paths) != 1:
-        raise ValueError("The quickstart expects exactly one showcase contract")
-    return paths[0]
+    if not paths:
+        raise ValueError("Expected at least one showcase contract")
+    return paths
 
 
-def _tfvars_json(contract: CompiledContract) -> dict[str, Any]:
+def showcase_contracts(
+    root: Path, target: str = "duckdb", environ: dict[str, str] | None = None
+) -> list[CompiledContract]:
+    contracts = [compile_contract(path, environ, root, target) for path in showcase_paths(root)]
+    if len({contract.dataset for contract in contracts}) != 1:
+        raise ValueError("Showcase sources must share a landing dataset")
+    names = [table.name for contract in contracts for table in contract.tables]
+    if len(names) != len(set(names)):
+        raise ValueError("Showcase landing table names must be unique")
+    return contracts
+
+
+def _tfvars_json(contracts: list[CompiledContract]) -> dict[str, Any]:
     return {
-        "landing_dataset": contract.dataset,
+        "landing_dataset": contracts[0].dataset,
         "landing_tables": {
             table.name: {
                 "description": table.description,
                 "schema": [column.as_tfvars() for column in table.columns],
                 "labels": contract.labels,
             }
+            for contract in contracts
             for table in contract.tables
         },
     }
@@ -46,16 +59,17 @@ def compile_showcase(
 ) -> dict[str, Any]:
     """Compile showcase contracts into both outputs, or verify freshness with check."""
     root = root or find_repo_root()
-    contract = compile_contract(showcase_path(root), environ, root, target="bigquery")
+    contracts = showcase_contracts(root, "bigquery", environ)
+    tables = tuple(table for contract in contracts for table in contract.tables)
 
-    curated = contract
+    curated = ()
     if pipelines := pipeline_names(root):
         (pipeline_name,) = pipelines
         path = load_pipeline(pipeline_name, root).contract.path
-        curated = compile_contract(path, environ, root, target="bigquery")
+        curated = compile_contract(path, environ, root, target="bigquery").tables
     models = root / "dbt/models"
-    outputs = {models / path: sql for path, sql in dbt_models(contract, curated).items()}
-    outputs[root / TFVARS_PATH] = _render(_tfvars_json(contract))
+    outputs = {models / path: sql for path, sql in dbt_models(tables, curated).items()}
+    outputs[root / TFVARS_PATH] = _render(_tfvars_json(contracts))
 
     written: list[str] = []
     stale: list[str] = []
@@ -80,8 +94,8 @@ def compile_showcase(
                 written.append(str(path.relative_to(root)))
 
     return {
-        "contracts": [contract.name],
-        "tables": [table.name for table in contract.tables],
+        "contracts": [contract.name for contract in contracts],
+        "tables": [table.name for table in tables],
         "written": written,
         "stale": stale,
         "check": check,

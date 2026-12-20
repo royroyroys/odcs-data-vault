@@ -15,7 +15,7 @@ from odcs_control.domain.compile import (
     sanitize_label,
 )
 
-SHOWCASE = Path("contracts/showcase/sandbox_retail/contract.odcs.yaml")
+SHOWCASE = Path("contracts/showcase/shopify_orders/contract.odcs.yaml")
 
 
 def test_interpolate_defaults_and_environment():
@@ -42,26 +42,24 @@ def test_sanitize_label_rules():
 
 def test_compile_contract_reads_showcase():
     compiled = compile_contract(SHOWCASE, environ={})
-    assert compiled.name == "sandbox_retail"
+    assert compiled.name == "shopify_orders"
     assert compiled.dataset == "odcs_demo"
-    assert {table.name for table in compiled.tables} == {"customers", "orders"}
+    assert {table.name for table in compiled.tables} == {"shopify_orders", "shopify_order_lines"}
 
-    customers = next(table for table in compiled.tables if table.name == "customers")
-    assert customers.business_keys == ("customer_id",)
-    assert customers.dv_hub == "hub_customer"
-    assert customers.record_source == "sandbox_landing"
-
-    orders = next(table for table in compiled.tables if table.name == "orders")
-    assert orders.dv_link == "link_customer_order"
+    orders, lines = compiled.tables
+    assert lines.business_keys == ("order_line_id",)
+    assert lines.hub_key == "sku"
+    assert lines.dv_hub == "hub_product"
+    assert orders.record_source == "SHOP"
+    assert orders.related_hub == "hub_customer"
+    assert orders.dv_link == "lnk_order_customer"
     assert orders.columns[0].mode == "REQUIRED"
     assert orders.columns[0].type == "BIGINT"
     assert compile_contract(SHOWCASE, target="bigquery").tables[1].columns[0].type == "INT64"
 
 
 def _showcase_root(tmp_path: Path) -> Path:
-    target = tmp_path / "contracts" / "showcase" / "sandbox_retail"
-    target.mkdir(parents=True)
-    (target / "contract.odcs.yaml").write_bytes(SHOWCASE.read_bytes())
+    shutil.copytree("contracts/showcase", tmp_path / "contracts/showcase")
     shutil.copytree("config/policies", tmp_path / "config/policies")
     return tmp_path
 
@@ -71,14 +69,17 @@ def test_preview_uses_the_reviewed_threshold_not_the_sample_colour(tmp_path: Pat
     shutil.copytree("sample_data", root / "sample_data")
     path = root / SHOWCASE
     contract = yaml.safe_load(path.read_text(encoding="utf-8"))
-    orders = next(obj for obj in contract["schema"] if obj["name"] == "orders")
-    total = next(prop for prop in orders["properties"] if prop["name"] == "order_total")
-    total["logicalTypeOptions"]["minimum"] = 50
+    orders = next(obj for obj in contract["schema"] if obj["name"] == "shopify_orders")
+    total = next(prop for prop in orders["properties"] if prop["name"] == "gross_order_total_aud")
+    total["logicalTypeOptions"]["minimum"] = 60
     path.write_text(yaml.safe_dump(contract), encoding="utf-8")
 
     compiled, samples = load_samples(root)
     issues = preview_violations(compiled, samples["green"])
-    assert [(issue.key, issue.value) for issue in issues] == [("order_id=5002", 45.5)]
+    assert [(issue.key, issue.value) for issue in issues] == [
+        ("order_id=5002", 55),
+        ("order_id=5006", 55),
+    ]
 
 
 def test_compile_showcase_is_deterministic(tmp_path):
@@ -116,18 +117,25 @@ def test_compile_showcase_is_deterministic(tmp_path):
 
     tfvars = json.loads(snapshot[0])
     assert tfvars["landing_dataset"] == "odcs_demo"
-    customers_schema = tfvars["landing_tables"]["customers"]["schema"]
-    assert customers_schema[-1]["name"] == "created_at"
+    tables = tfvars["landing_tables"]
+    assert len(tables) == 4
+    assert tables["shopify_order_lines"]["labels"]["contract"] == "shopify_orders"
+    assert tables["sap_material_cogs"]["labels"]["domain"] == "supply_chain"
+    customers_schema = tables["salesforce_customers"]["schema"]
+    assert customers_schema[-1]["name"] == "marketing_opt_in"
     assert all(not column["name"].startswith("_") for column in customers_schema)
 
     source = yaml.safe_load(snapshot[1])["sources"][0]
-    assert source["tables"] == [{"name": "customers"}, {"name": "orders"}]
-    assert len(outputs) == 10
+    assert {t["name"] for t in source["tables"]} == tables.keys()
+    assert len(outputs) == 16
     models = {model["name"]: model for model in yaml.safe_load(snapshot[-1])["models"]}
-    link = models["link_customer_order"]
+    link = models["lnk_order_customer"]
     assert link["columns"][0]["data_tests"] == ["not_null", "unique"]
     assert len(link["columns"]) == 3
-    assert "dv_fingerprint(['order_id']" in (root / "dbt/models/staging/stg_orders.sql").read_text()
+    assert (
+        "dv_fingerprint(['order_id']"
+        in (root / "dbt/models/staging/stg_shopify_orders.sql").read_text()
+    )
 
     # A removed mapping must not leave executable stale SQL behind.
     orphan = root / "dbt/models/raw_vault/hub_old.sql"

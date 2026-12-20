@@ -12,10 +12,9 @@ from odcs_control.adapters.dlt_adapter import (
     load,
     schema_from_resource_configs,
 )
-from odcs_control.application.compile_contracts import showcase_path
+from odcs_control.application.compile_contracts import showcase_contracts, showcase_paths
 from odcs_control.application.run_transformation import run_transformation
 from odcs_control.application.verify_alignment import verify_products, verify_raw
-from odcs_control.domain.compile import compile_contract
 from odcs_control.domain.ingestion import project_dlt_resources
 from odcs_control.settings import find_repo_root
 
@@ -40,7 +39,6 @@ def read_payloads(payload_dir: Path) -> Payloads:
 def _load_append_only(
     payloads: Payloads,
     dataset: str,
-    contract_path: Path,
     root: Path,
     target: str,
 ) -> list[str]:
@@ -53,7 +51,8 @@ def _load_append_only(
 
     configs = {
         config.name: config
-        for config in project_dlt_resources(contract_path, root, tuple(payloads))
+        for path in showcase_paths(root)
+        for config in project_dlt_resources(path, root)
     }
     schema = schema_from_resource_configs("odcs_sandbox", tuple(configs.values()))
     resources = []
@@ -74,18 +73,17 @@ def run_sandbox(
     stages: dict[str, Any] = {}
     payloads = read_payloads(root / payload_dir)
 
-    contract_path = showcase_path(root)
-    compiled = compile_contract(contract_path, root=root, target=target)
-
-    unknown = sorted(set(payloads) - {table.name for table in compiled.tables})
-    if unknown:
-        raise ValueError(f"Payload tables missing from the showcase contract: {', '.join(unknown)}")
-
-    loaded = _load_append_only(payloads, compiled.dataset, contract_path, root, target)
-    stages["load"] = {"target": target, "dataset": compiled.dataset, "tables": loaded}
+    contracts = showcase_contracts(root, target)
+    tables = {table.name for contract in contracts for table in contract.tables}
+    if tables != payloads.keys() or not all(payloads.values()):
+        raise ValueError(f"Expected non-empty payloads for exactly: {', '.join(sorted(tables))}")
+    dataset = contracts[0].dataset
+    loaded = _load_append_only(payloads, dataset, root, target)
+    stages["load"] = {"target": target, "dataset": dataset, "tables": loaded}
 
     test_result = verify_raw(None, target, root)
     stages["contract_test"] = _stage(test_result)
+    stages["contract_test"]["contracts"] = [contract.name for contract in contracts]
     if not test_result.succeeded:
         stages["halted"] = "Contract test failed; dbt was not executed."
         return {"status": "failed", "stages": stages}
@@ -97,6 +95,7 @@ def run_sandbox(
     verify = verify_products(None, target, root)
     stages["product_contract"] = _stage(verify)
     if not verify.succeeded:
+        stages["halted"] = "Product contract failed; mart QUARANTINED (untrusted). Do not publish."
         return {"status": "failed", "stages": stages}
     return {"status": "succeeded", "stages": stages}
 

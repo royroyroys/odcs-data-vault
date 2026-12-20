@@ -1,0 +1,3 @@
+project_dir: dbt
+product_contract: contracts/products/commercial_margin/contract.odcs.yaml
+product_server: bigquery

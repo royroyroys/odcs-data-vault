@@ -254,7 +254,9 @@ def _sandbox(args: argparse.Namespace) -> int:
             print(f"{name}: {status}")
             output = stage["output"]
             if stage["returncode"]:
-                print(output[output.rfind("🔴") :] if "🔴" in output else output)
+                print(output[output.index("🔴") :] if output.count("🔴") == 1 else output)
+            elif name == "contract_test":
+                print("Verified: " + ", ".join(stage["contracts"]))
             elif output:
                 print(output.splitlines()[-1])
         if "halted" in stages:
@@ -269,7 +271,7 @@ def _preview(args: argparse.Namespace) -> int:
 
     contract, samples = load_samples()
     results = {}
-    lines = [f"{contract.name} | Local preview: required fields, enums and minimums"]
+    lines = [f"{contract.name} | Local preview: selected field rules only"]
     for name, payloads in samples.items():
         issues = preview_violations(contract, payloads)
         decision = "STOP" if issues else "PASS"
@@ -286,15 +288,22 @@ def _preview(args: argparse.Namespace) -> int:
                 f"expected {issue.expected}"
             )
     plan = {
-        table.name: [name for name in (table.dv_hub, table.dv_satellite, table.dv_link) if name]
+        table.name: [
+            name
+            for name in (table.dv_hub, table.related_hub, table.dv_satellite, table.dv_link)
+            if name
+        ]
         for table in contract.tables
     }
     if args.output_format == "json":
         _emit(args, {"contract": contract.name, "samples": results, "warehouse_plan": plan})
     else:
         lines.append("Warehouse plan (no data loaded):")
-        for table, targets in plan.items():
-            lines.append(f"  {table} -> {', '.join(targets)}")
+        for table in contract.tables:
+            lines.append(
+                f"  {table.name} ({table.record_source}, {table.drift_policy}) -> "
+                f"{', '.join(plan[table.name])}"
+            )
         print("\n".join(lines))
     return 0
 

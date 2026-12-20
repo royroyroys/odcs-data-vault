@@ -14,7 +14,14 @@ def test_repository_configuration_is_valid() -> None:
     result = validate_repository()
     assert result["pipelines"] == ["retail_postgres"]
     assert result["policies"] == ["availability", "controlled", "strict"]
-    assert result["contracts"] == ["customer_orders", "retail_source", "sandbox_retail"]
+    assert result["contracts"] == [
+        "commercial_margin",
+        "customer_orders",
+        "retail_source",
+        "salesforce_customers",
+        "sap_material_cogs",
+        "shopify_orders",
+    ]
 
 
 def test_pipeline_uses_aliased_source_schema() -> None:

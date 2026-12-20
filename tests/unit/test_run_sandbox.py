@@ -17,18 +17,43 @@ from odcs_control.settings import find_repo_root, resolve_project
 def test_preview_rechecks_corrected_values_and_accepts_the_minimum() -> None:
     contract, samples = load_samples()
     batch = samples["red"]
-    batch["orders"][0]["order_status"] = "processing"
-    batch["orders"][1]["order_total"] = 0
+    batch["shopify_orders"][1]["financial_status"] = "paid"
+    batch["shopify_order_lines"][0]["discount_amount_aud"] = 0
     assert not preview_violations(contract, batch)
 
-    del batch["customers"][0]["email"]
-    batch["orders"][1]["order_total"] = False
-    assert [v.field for v in preview_violations(contract, batch)] == ["email", "order_total"]
+    del batch["salesforce_customers"][0]["email_sha256"]
+    batch["shopify_order_lines"][0]["discount_amount_aud"] = False
+    assert [v.field for v in preview_violations(contract, batch)] == [
+        "email_sha256",
+        "discount_amount_aud",
+    ]
 
 
 def test_resolve_project_prefers_gcp_project() -> None:
     assert resolve_project({"GCP_PROJECT": "one", "GCP_PROJECT_ID": "two"}) == "one"
     assert resolve_project({"GCP_PROJECT_ID": "two"}) == "two"
+
+
+def test_incomplete_export_cannot_reuse_previous_landing_rows(tmp_path: Path) -> None:
+    (tmp_path / "shopify_orders.json").write_text('[{"order_id": 1}]')
+    with (
+        patch("odcs_control.application.run_sandbox._load_append_only") as load,
+        pytest.raises(ValueError, match="Expected non-empty payloads"),
+    ):
+        run_sandbox(str(tmp_path), root=find_repo_root())
+    load.assert_not_called()
+
+
+def test_preview_hides_restricted_values_and_enforces_positive_costs() -> None:
+    contract, samples = load_samples()
+    batch = samples["green"]
+    batch["salesforce_customers"][0]["email_sha256"] = "invalid"
+    batch["sap_material_cogs"][0]["landed_unit_cogs_aud"] = 0
+    issues = preview_violations(contract, batch)
+    assert [(issue.field, issue.value) for issue in issues] == [
+        ("email_sha256", "[restricted]"),
+        ("landed_unit_cogs_aud", 0),
+    ]
 
 
 def test_resolve_project_rejects_missing_or_placeholder() -> None:
@@ -58,7 +83,7 @@ def test_failed_contract_gate_never_runs_dbt() -> None:
     with (
         patch(
             "odcs_control.application.run_sandbox._load_append_only",
-            return_value=["customers", "orders"],
+            return_value=["shopify_orders", "shopify_order_lines"],
         ),
         patch("odcs_control.application.run_sandbox.verify_raw", return_value=failed),
         patch("odcs_control.application.run_sandbox.run_transformation") as transform,

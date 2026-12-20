@@ -2,14 +2,14 @@
 select
     {% if var('curated', false) %}
     {{ dv_fingerprint(['customer_id'], 'retail_postgres') }} as customer_hk,
-    {{ dv_fingerprint(['email', 'updated_at']) }} as hashdiff,
+    {{ dv_fingerprint(['email', 'updated_at'], types={'updated_at': 'timestamp'}) }} as hashdiff,
     customer_id,
     email,
     updated_at,
     'retail_postgres' as _record_source
     {% else %}
     {{ dv_fingerprint(['customer_id'], 'sandbox_landing') }} as customer_hk,
-    {{ dv_fingerprint(['email', 'full_name', 'loyalty_tier', 'legacy_segment', 'created_at']) }} as hashdiff,
+    {{ dv_fingerprint(['email', 'full_name', 'loyalty_tier', 'legacy_segment', 'created_at'], types={'created_at': 'timestamp'}) }} as hashdiff,
     customer_id,
     email,
     full_name,

@@ -15,18 +15,27 @@
   {{ return(flags.WHICH != 'compile' and is_incremental()) }}
 {%- endmacro %}
 
-{% macro dv_text(expr) -%}
-  cast({{ expr }} as {{ dbt.type_string() }})
+{% macro dv_text(expr, logical_type=none) -%}
+  {%- if logical_type == 'timestamp' -%}
+    {%- set micros = 'unix_micros' if target.type == 'bigquery' else 'epoch_us' -%}
+    cast({{ micros }}({{ expr }}) as {{ dbt.type_string() }})
+  {%- elif logical_type == 'number' and target.type == 'bigquery' -%}
+    format('%.9f', {{ expr }})
+  {%- elif logical_type == 'number' -%}
+    cast(cast({{ expr }} as decimal(38,9)) as varchar)
+  {%- else -%}
+    cast({{ expr }} as {{ dbt.type_string() }})
+  {%- endif -%}
 {%- endmacro %}
 
 {# Length prefixes distinguish nulls, empty strings and embedded separators. #}
-{% macro dv_fingerprint(columns, bkcc=none) -%}
+{% macro dv_fingerprint(columns, bkcc=none, types={}) -%}
   {% set parts = [] %}
   {% if bkcc is not none %}
     {% do parts.append("'" ~ bkcc ~ ":'") %}
   {% endif %}
   {% for column in columns %}
-    {% set value = dv_text(column) %}
+    {% set value = dv_text(column, types.get(column)) %}
     {% if bkcc is not none %}
       {% set value = 'trim(' ~ value ~ ')' %}
     {% endif %}

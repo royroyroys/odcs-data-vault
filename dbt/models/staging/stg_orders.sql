@@ -3,7 +3,7 @@ select
     {% if var('curated', false) %}
     {{ dv_fingerprint(['order_id'], 'retail_postgres') }} as order_hk,
     {{ dv_fingerprint(['customer_id'], 'retail_postgres') }} as customer_hk,
-    {{ dv_fingerprint(['customer_id', 'order_status', 'order_total', 'updated_at']) }} as hashdiff,
+    {{ dv_fingerprint(['customer_id', 'order_status', 'order_total', 'updated_at'], types={'order_total': 'number', 'updated_at': 'timestamp'}) }} as hashdiff,
     order_id,
     customer_id,
     order_status,
@@ -13,7 +13,7 @@ select
     {% else %}
     {{ dv_fingerprint(['order_id'], 'sandbox_landing') }} as order_hk,
     {{ dv_fingerprint(['customer_id'], 'sandbox_landing') }} as customer_hk,
-    {{ dv_fingerprint(['customer_id', 'order_status', 'order_total', 'updated_at']) }} as hashdiff,
+    {{ dv_fingerprint(['customer_id', 'order_status', 'order_total', 'updated_at'], types={'order_total': 'number', 'updated_at': 'timestamp'}) }} as hashdiff,
     order_id,
     customer_id,
     order_status,

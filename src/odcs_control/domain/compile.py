@@ -71,6 +71,7 @@ class CompiledColumn:
     name: str
     type: str
     mode: str
+    logical_type: str
     description: str = ""
     allowed_values: tuple[object, ...] = ()
     minimum: int | float | None = None
@@ -141,6 +142,7 @@ def compile_contract(
                 name=prop_semantics.name,
                 type=types[str(prop.logicalType)],
                 mode="REQUIRED" if prop.required else "NULLABLE",
+                logical_type=str(prop.logicalType),
                 description=str(prop.description or ""),
                 allowed_values=tuple(item.value for item in prop.enum or []),
                 minimum=(prop.logicalTypeOptions or {}).get("minimum"),

@@ -18,14 +18,25 @@ def _payload(table: CompiledTable) -> list[str]:
     return [column.name for column in table.columns if column.name not in table.business_keys]
 
 
+def _fingerprint(table: CompiledTable, *, business_key: bool) -> str:
+    columns = list(table.business_keys) if business_key else _payload(table)
+    types = {
+        col.name: col.logical_type
+        for col in table.columns
+        if col.name in columns and col.logical_type in ("number", "timestamp")
+    }
+    args = [repr(columns)]
+    if business_key:
+        args.append(repr(table.record_source))
+    if types:
+        args.append(f"types={types}")
+    return "{{ dv_fingerprint(" + ", ".join(args) + ") }}"
+
+
 def _projection(table: CompiledTable, parents: list[CompiledTable]) -> str:
-    fields = [
-        f"{{{{ dv_fingerprint({list(parent.business_keys)}, '{parent.record_source}') }}}}"
-        f" as {_hk(parent)}"
-        for parent in parents
-    ]
+    fields = [f"{_fingerprint(parent, business_key=True)} as {_hk(parent)}" for parent in parents]
     fields += [
-        f"{{{{ dv_fingerprint({_payload(table)}) }}}} as hashdiff",
+        f"{_fingerprint(table, business_key=False)} as hashdiff",
         *(column.name for column in table.columns),
         f"'{table.record_source}' as _record_source",
     ]

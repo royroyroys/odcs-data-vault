@@ -4,6 +4,17 @@ A reference implementation of contract-governed delivery from PostgreSQL or JSON
 
 **Invariant:** the reviewed ODCS contract defines the agreement, `dlt` enforces runtime drift behavior, and neither silently regenerates the other.
 
+## The example domain: Patchwork Co.
+
+Patchwork Co. is a fictional omnichannel clothing retailer that makes the showcase easy to read. Digital Commerce ships frequent PostgreSQL checkout changes, while Data Platform protects the BigQuery Data Vault used by Finance & Merchandising. The platform itself is domain-agnostic: replace `contracts/` and the same control plane applies without changing `odcs-control`, OpenTofu or Dataform generator logic.
+
+| Capability in this repo | Clothing retail (showcase) | Manufacturing | Logistics | Financial services |
+| --- | --- | --- | --- | --- |
+| **Core Hubs & Links** | `customer`, `order` | `plant`, `work_order`, `part` | `consignment`, `facility`, `carrier` | `party`, `account`, `transaction` |
+| **Satellite history** | Loyalty tier and contact-detail changes | BOM and tolerance revisions | Routing and status checkpoints | KYC and credit-limit changes |
+| **Controlled additive drift** | Checkout adds nullable `loyalty_tier` | ERP adds `batch_grade` | Scanner adds `handling_code` | Core banking adds `channel_ref` |
+| **Contract gate (`demo-fail`)** | Unlisted `order_status` or negative total | Invalid defect code or negative yield | Unknown scan event or missing weight | Unlisted currency or broken ledger sign |
+
 ## How the pieces fit
 
 ```mermaid

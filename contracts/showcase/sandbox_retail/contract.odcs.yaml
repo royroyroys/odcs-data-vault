@@ -2,12 +2,12 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 3fcf7cd7-1a11-404e-9425-aa3414087c19
 name: sandbox_retail
-version: 1.1.0
+version: 1.1.1
 status: active
 domain: sandbox
 description:
-  purpose: Showcase ODCS v3.2.0 features on synthetic customers and orders for the generic quickstart.
-  usage: Use with the terraform/examples/quickstart sandbox, sample_data payloads and generated Dataform models. Not a consumer mart.
+  purpose: Showcase ODCS v3.2.0 features through Patchwork Co., a fictional omnichannel clothing retailer with synthetic customer and order data.
+  usage: Use with the terraform/examples/quickstart sandbox, sample_data payloads and generated Dataform models. Not a consumer mart; it demonstrates Digital Commerce checkout feeds and Data Platform controls.
 tags:
   - showcase
   - sandbox
@@ -24,14 +24,17 @@ schema:
   - name: customers
     logicalType: object
     physicalType: table
-    description: Synthetic customer records for the sandbox landing area.
+    description: Synthetic Patchwork Co. customer profiles received from the Digital Commerce checkout database.
     context:
-      instructions: Treat customer_id as the only stable business key; email may change over time. Rows are synthetic and safe to delete at any time.
+      instructions: Treat customer_id as the only stable business key. Email, full_name and loyalty_tier may change over time, so analysts should use the mart or deduplicated Satellites rather than raw landing. Rows are synthetic and safe to delete at any time.
       verifiedStatements:
         - question: Can this table be rebuilt from sample_data at any time?
           answer: Yes. The payloads under sample_data/ fully regenerate the landing table.
+        - question: How should Finance & Merchandising read customer attributes?
+          answer: Use information_marts.customer_orders or deduplicated Satellite rows; raw landing is append-only forensic evidence, not the reporting interface.
       constraints:
         - constraint: Never load real customer data into the sandbox dataset.
+        - constraint: legacy_segment is deprecated; do not map new consumers to it or use it for segmentation.
     customProperties:
       - property: ingestion.writeDisposition
         value: append
@@ -100,14 +103,17 @@ schema:
   - name: orders
     logicalType: object
     physicalType: table
-    description: Synthetic order headers for the sandbox landing area.
+    description: Synthetic Patchwork Co. order headers received from the Digital Commerce checkout database.
     context:
-      instructions: order_total is always expressed in whole major currency units and must never be negative.
+      instructions: order_total is expressed in major currency units and must never be negative. Treat shipped orders as recognised revenue, pending and processing orders as open demand, and cancelled orders as audit history excluded from recognised revenue.
       verifiedStatements:
         - question: Which order statuses are allowed?
-          answer: Only the enumerated pending, processing, shipped and cancelled values.
+          answer: Only pending, processing, shipped and cancelled. Only shipped counts towards recognised revenue in this showcase.
+        - question: Where should analysts query Patchwork Co. orders?
+          answer: Use information_marts.customer_orders or deduplicated Satellites rather than querying raw landing directly.
       constraints:
-        - constraint: A negative order_total is a contract breach and must halt the pipeline.
+        - constraint: A negative order_total or unlisted order_status is a contract breach and must halt the pipeline.
+        - constraint: Deprecated promotional attributes must not be reintroduced into consumer logic without a reviewed contract change.
     customProperties:
       - property: ingestion.writeDisposition
         value: append

@@ -2,12 +2,12 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 81f0ca65-07ca-4c72-a7c1-5cf50da4a240
 name: retail_source
-version: 1.1.0
+version: 1.1.1
 status: active
 domain: retail
 description:
-  purpose: Selected retail source tables approved for raw BigQuery ingestion.
-  usage: Use for controlled raw ingestion and Dataform staging, not as a consumer mart.
+  purpose: Selected Patchwork Co. checkout source tables approved for raw BigQuery ingestion.
+  usage: Use for controlled raw ingestion and Dataform staging by Data Platform, not as a Finance & Merchandising consumer mart.
 tags:
   - showcase
   - postgres
@@ -27,7 +27,11 @@ schema:
   - name: customers
     logicalType: object
     physicalType: table
-    description: Customer records approved for ingestion.
+    description: Patchwork Co. customer records approved for ingestion from the Digital Commerce PostgreSQL checkout database.
+    context:
+      instructions: Treat customer_id as the stable business key and email as restricted contact data that may change over time.
+      constraints:
+        - constraint: Digital Commerce must announce renames, removals or type changes through the contract-change process before deployment.
     customProperties:
       - property: ingestion.writeDisposition
         value: append
@@ -60,7 +64,11 @@ schema:
   - name: orders
     logicalType: object
     physicalType: table
-    description: Order headers approved for ingestion.
+    description: Patchwork Co. order headers approved for ingestion from the Digital Commerce PostgreSQL checkout database.
+    context:
+      instructions: order_status must use the reviewed values and order_total must never be negative. Shipped orders represent recognised revenue; pending and processing remain open demand; cancelled is retained for audit.
+      constraints:
+        - constraint: Unlisted statuses or negative totals must halt ingestion before Dataform updates the Raw Vault.
     customProperties:
       - property: ingestion.writeDisposition
         value: append

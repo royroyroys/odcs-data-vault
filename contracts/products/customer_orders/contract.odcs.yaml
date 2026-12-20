@@ -2,12 +2,12 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 1fb5ed54-4db5-4a4c-8a2c-a4f07b06eb5a
 name: customer_orders
-version: 1.0.0
+version: 1.0.1
 status: active
 domain: retail
 description:
-  purpose: Current customer order information for retail analytics.
-  usage: Use as the consumer-facing information mart produced by Dataform.
+  purpose: Current Patchwork Co. customer order information for Finance & Merchandising analytics.
+  usage: Use as the consumer-facing information mart produced by Dataform, rather than querying raw landing or Satellites directly.
 tags:
   - showcase
   - dataform
@@ -21,6 +21,10 @@ schema:
   - name: customer_orders
     logicalType: object
     physicalType: table
+    context:
+      instructions: Use current deduplicated customer and order versions. Treat shipped orders as recognised revenue, pending and processing as open demand, and cancelled as audit history excluded from recognised revenue.
+      constraints:
+        - constraint: Finance & Merchandising must not query raw landing for reporting because it is append-only forensic evidence.
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0

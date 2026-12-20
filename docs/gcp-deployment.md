@@ -4,17 +4,16 @@ DuckDB is the local default. Choose BigQuery to run the showcase in a Google Clo
 
 ## Swapping the warehouse
 
-| Component | Local DuckDB | BigQuery |
-| --- | --- | --- |
-| Setup | `make setup` | `make setup` then `make setup-gcp` |
-| Storage | Local database file | BigQuery datasets in `GCP_PROJECT` |
-| Ingestion | dlt DuckDB destination | dlt BigQuery destination |
-| Contract gate | Check the landed DuckDB data | Check the landed BigQuery data |
-| Transformation | dbt Core with `dbt-duckdb` | dbt Core with `dbt-bigquery` |
-| Showcase | `make demo-pass`, `make demo-fail` | `make gcp-demo-pass`, `make gcp-demo-fail` |
-| Infrastructure | No cloud credentials or OpenTofu required | Application Default Credentials (ADC) and OpenTofu |
+`make setup` installs the `dbt-oss` 2.0.15 binary with its warehouse drivers. No separate Python dbt adapters are needed. `make setup-gcp` adds the BigQuery clients for ingestion and contract checks.
 
-The reviewed ODCS agreement and business keys stay the same. Changing destinations does not copy landing data or vault history between warehouses.
+| Warehouse | Sandbox target | Setup and storage | Showcase |
+| --- | --- | --- | --- |
+| DuckDB | `--target duckdb` (default) | `make setup`; local file at `DUCKDB_PATH`, no cloud credentials | `make demo-pass`, `make demo-fail` |
+| BigQuery | `--target bigquery` | `make setup` then `make setup-gcp`; Application Default Credentials (ADC) and OpenTofu-managed datasets in `GCP_PROJECT` | `make gcp-demo-pass`, `make gcp-demo-fail` |
+| Snowflake | Not implemented | No project configuration | — |
+| Databricks | Not implemented | No project configuration | — |
+
+The sandbox target selects the dlt destination, contract checks and dbt target together. The reviewed ODCS agreement and business keys stay the same. Changing destinations does not copy landing data or vault history between warehouses.
 
 ## Disposable sandbox
 
@@ -40,7 +39,7 @@ make gcp-demo-pass
 make gcp-demo-fail
 ```
 
-Follow the [trading week walkthrough](demo-guide.md) for replay and loyalty changes before running the red batch. Confirm the red records breach the contract and stop the pipeline before dbt; an authentication or setup error is not a successful demonstration. Run red last because appending green rows cannot remove failed records.
+Both targets pass `--target bigquery` to `odcs-control sandbox run`. Follow the [trading week walkthrough](demo-guide.md) for replay and loyalty changes before running the red batch. Expect `make gcp-demo-fail` to exit non-zero. Confirm the red records breach the contract and stop the pipeline before dbt; an authentication or setup error is not a successful demonstration. Run red last because appending green rows cannot remove failed records.
 
 ### Cleanup
 

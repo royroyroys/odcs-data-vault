@@ -1,6 +1,6 @@
 # OpenTofu infrastructure
 
-OpenTofu is optional and provisions GCP infrastructure only. Local DuckDB runs need no cloud resources. The pipeline runs dlt and dbt Core; OpenTofu does not run either tool or approve contracts.
+OpenTofu is optional and provisions GCP infrastructure only. Local DuckDB runs need no cloud resources. The pipeline runs dlt and the `dbt-oss` binary; OpenTofu does not run either tool or approve contracts.
 
 Committed `.terraform.lock.hcl` files pin providers from the OpenTofu registry.
 

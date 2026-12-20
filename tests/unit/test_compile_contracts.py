@@ -54,6 +54,8 @@ def test_compile_contract_reads_showcase():
     orders = next(table for table in compiled.tables if table.name == "orders")
     assert orders.dv_link == "link_customer_order"
     assert orders.columns[0].mode == "REQUIRED"
+    assert orders.columns[0].type == "BIGINT"
+    assert compile_contract(SHOWCASE, target="bigquery").tables[1].columns[0].type == "INT64"
 
 
 def _showcase_root(tmp_path: Path) -> Path:
@@ -85,7 +87,9 @@ def test_compile_showcase_is_deterministic(tmp_path):
     first = compile_showcase(root=root, environ={})
     outputs = [
         root / "terraform/examples/quickstart/generated_contracts.auto.tfvars.json",
-        root / "dataform/includes/contracts.json",
+        root / "dbt/models/sources.yml",
+        *sorted((root / "dbt/models").rglob("*.sql")),
+        root / "dbt/models/raw_vault/schema.yml",
     ]
     snapshot = [path.read_bytes() for path in outputs]
 
@@ -116,9 +120,18 @@ def test_compile_showcase_is_deterministic(tmp_path):
     assert customers_schema[-1]["name"] == "created_at"
     assert all(not column["name"].startswith("_") for column in customers_schema)
 
-    contracts = json.loads(snapshot[1])
-    orders = next(
-        table for table in contracts["contracts"][0]["tables"] if table["name"] == "orders"
-    )
-    assert orders["businessKeys"] == ["order_id"]
-    assert orders["link"] == "link_customer_order"
+    source = yaml.safe_load(snapshot[1])["sources"][0]
+    assert source["tables"] == [{"name": "customers"}, {"name": "orders"}]
+    assert len(outputs) == 10
+    models = {model["name"]: model for model in yaml.safe_load(snapshot[-1])["models"]}
+    link = models["link_customer_order"]
+    assert link["columns"][0]["data_tests"] == ["not_null", "unique"]
+    assert len(link["columns"]) == 3
+    assert "dv_fingerprint(['order_id']" in (root / "dbt/models/staging/stg_orders.sql").read_text()
+
+    # A removed mapping must not leave executable stale SQL behind.
+    orphan = root / "dbt/models/raw_vault/hub_old.sql"
+    orphan.write_bytes(snapshot[2])
+    assert compile_showcase(root, check=True)["stale"] == [str(orphan.relative_to(root))]
+    compile_showcase(root)
+    assert not orphan.exists()

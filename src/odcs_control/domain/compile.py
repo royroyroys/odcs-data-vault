@@ -24,6 +24,18 @@ BQ_TYPE_MAP = {
     "array": "JSON",
     "bytes": "BYTES",
 }
+DUCKDB_TYPE_MAP = {
+    "integer": "BIGINT",
+    "number": "DECIMAL(38,9)",
+    "string": "VARCHAR",
+    "boolean": "BOOLEAN",
+    "timestamp": "TIMESTAMPTZ",
+    "date": "DATE",
+    "time": "TIME",
+    "object": "JSON",
+    "array": "JSON",
+    "bytes": "BLOB",
+}
 
 _LABEL_CHARS = re.compile(r"[^a-z0-9_-]+")
 
@@ -59,6 +71,7 @@ class CompiledColumn:
     name: str
     type: str
     mode: str
+    logical_type: str
     description: str = ""
     allowed_values: tuple[object, ...] = ()
     minimum: int | float | None = None
@@ -103,24 +116,33 @@ def compile_contract(
     path: Path,
     environ: Mapping[str, str] | None = None,
     root: Path | None = None,
+    target: str = "duckdb",
 ) -> CompiledContract:
     """Validate and compile a showcase ODCS contract into deterministic metadata."""
     parsed = parse_odcs_contract(path, root, require_data_vault=True)
     contract = parsed.document
-    servers = [s for s in (contract.servers or []) if s.type == "bigquery"]
+    types = {"duckdb": DUCKDB_TYPE_MAP, "bigquery": BQ_TYPE_MAP}[target]
+    servers = [s for s in (contract.servers or []) if s.type == target]
     if not servers:
-        raise ValueError(f"Contract {path} has no BigQuery server to compile against")
+        raise ValueError(f"Contract {path} has no {target} server to compile against")
     server = servers[0]
+    dataset = server.schema_ if target == "duckdb" else server.dataset
 
     tables: list[CompiledTable] = []
     for obj, semantics in zip(contract.schema_ or [], parsed.objects, strict=True):
         data_vault = semantics.data_vault
         assert data_vault is not None
+        for prop in obj.properties or []:
+            if prop.logicalType not in types:
+                raise ValueError(
+                    f"{obj.name}.{prop.name}: unsupported logicalType {prop.logicalType}"
+                )
         columns = tuple(
             CompiledColumn(
                 name=prop_semantics.name,
-                type=bigquery_type(str(prop.logicalType or "string")),
+                type=types[str(prop.logicalType)],
                 mode="REQUIRED" if prop.required else "NULLABLE",
+                logical_type=str(prop.logicalType),
                 description=str(prop.description or ""),
                 allowed_values=tuple(item.value for item in prop.enum or []),
                 minimum=(prop.logicalTypeOptions or {}).get("minimum"),
@@ -144,7 +166,7 @@ def compile_contract(
     return CompiledContract(
         name=str(contract.name),
         domain=str(contract.domain or "sandbox"),
-        dataset=interpolate(str(server.dataset or ""), environ),
+        dataset=interpolate(str(dataset or ""), environ),
         tables=tuple(tables),
         purpose=str(contract.description.purpose or "") if contract.description else "",
     )

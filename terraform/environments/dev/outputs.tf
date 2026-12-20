@@ -9,7 +9,3 @@ output "artifact_bucket_name" {
 output "service_accounts" {
   value = module.iam.service_accounts
 }
-
-output "dataform_repository_name" {
-  value = module.warehouse.dataform_repository_name
-}

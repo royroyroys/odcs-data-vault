@@ -40,8 +40,8 @@ contract:
   bigquery_server: bigquery
 destination:
   dataset: retail_raw
-dataform:
-  project_dir: dataform
+dbt:
+  project_dir: dbt
   product_contract: product.odcs.yaml
   product_server: bigquery
 """.strip(),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -10,6 +11,18 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 class ConfigurationError(RuntimeError):
     """Raised when repository configuration is missing or invalid."""
+
+
+def duckdb_path(root: Path) -> Path:
+    return (root / os.environ.get("DUCKDB_PATH", ".artifacts/warehouse.duckdb")).resolve()
+
+
+def resolve_project(environ: Mapping[str, str] | None = None) -> str:
+    env = os.environ if environ is None else environ
+    project = env.get("GCP_PROJECT") or env.get("GCP_PROJECT_ID")
+    if not project or project == "your-gcp-project":
+        raise ValueError("Set GCP_PROJECT to your BigQuery project before running the demo.")
+    return project
 
 
 class SettingsModel(BaseModel):
@@ -39,7 +52,7 @@ class DestinationSettings(SettingsModel):
     dataset: str
 
 
-class DataformSettings(SettingsModel):
+class DbtSettings(SettingsModel):
     project_dir: Path
     product_contract: Path
     product_server: str
@@ -50,7 +63,7 @@ class PipelineSettings(SettingsModel):
     source: SourceSettings
     contract: ContractSettings
     destination: DestinationSettings
-    dataform: DataformSettings
+    dbt: DbtSettings
 
 
 DltSchemaMode = Literal["evolve", "discard_value", "freeze", "discard_row"]
@@ -125,10 +138,10 @@ def load_pipeline(name: str, root: Path | None = None) -> PipelineSettings:
             "contract": settings.contract.model_copy(
                 update={"path": root / settings.contract.path}
             ),
-            "dataform": settings.dataform.model_copy(
+            "dbt": settings.dbt.model_copy(
                 update={
-                    "project_dir": root / settings.dataform.project_dir,
-                    "product_contract": root / settings.dataform.product_contract,
+                    "project_dir": root / settings.dbt.project_dir,
+                    "product_contract": root / settings.dbt.product_contract,
                 }
             ),
         }
@@ -156,17 +169,21 @@ def policy_names(root: Path | None = None) -> list[str]:
 
 def pipeline_contracts(pipeline: PipelineSettings) -> tuple[ContractLocation, ContractLocation]:
     source = pipeline.contract
-    product_path = pipeline.dataform.product_contract
+    product_path = pipeline.dbt.product_contract
     return (
         ContractLocation(
             name=source.name,
             path=source.path,
-            servers={"postgres": source.postgres_server, "bigquery": source.bigquery_server},
+            servers={
+                "postgres": source.postgres_server,
+                "duckdb": "duckdb",
+                "bigquery": source.bigquery_server,
+            },
         ),
         ContractLocation(
             name=product_path.parent.name,
             path=product_path,
-            servers={"bigquery": pipeline.dataform.product_server},
+            servers={"duckdb": "duckdb", "bigquery": pipeline.dbt.product_server},
         ),
     )
 
@@ -181,7 +198,9 @@ def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
     for path in sorted((root / "contracts" / "showcase").glob("*/contract.odcs.yaml")):
         document = _read_yaml(path)
         name = str(document.get("name") or path.parent.name)
-        locations[name] = ContractLocation(name=name, path=path, servers={"bigquery": "bigquery"})
+        locations[name] = ContractLocation(
+            name=name, path=path, servers={"duckdb": "duckdb", "bigquery": "bigquery"}
+        )
     return locations
 
 

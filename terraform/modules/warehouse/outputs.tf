@@ -7,7 +7,3 @@ output "dataset_ids" {
 output "artifact_bucket_name" {
   value = google_storage_bucket.artifacts.name
 }
-
-output "dataform_repository_name" {
-  value = google_dataform_repository.showcase.name
-}

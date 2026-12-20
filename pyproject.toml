@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "odcs-data-vault"
 version = "0.1.0"
-description = "Contract-governed Data Vault showcase using ODCS, dlt, Dataform and BigQuery"
+description = "Contract-governed Data Vault using ODCS, dlt and dbt on DuckDB or BigQuery"
 readme = "README.md"
 requires-python = ">=3.12,<3.16"
 license = {text = "MIT"}
@@ -17,12 +17,13 @@ dependencies = [
 
 [project.optional-dependencies]
 pipeline = [
-  "dlt[bigquery]>=1.33,<2",
+  "dlt[duckdb]>=1.33,<2",
   "meteorjson[orjson]>=3.13.0,<4",
   "psutil>=7,<8",
   "psycopg[binary]>=3.3,<4",
   "SQLAlchemy>=2.1,<3",
 ]
+bigquery = ["dlt[bigquery]>=1.33,<2"]
 ui = [
   "nicegui>=4.2.0,<5",
 ]

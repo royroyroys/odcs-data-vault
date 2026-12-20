@@ -1,39 +1,59 @@
-# GCP deployment
+# Optional GCP deployment
 
-**Live deployment and recovery are unverified.** Use a disposable project, review every plan and set a budget alert. [Free usage allowances](https://cloud.google.com/bigquery/pricing#free-usage-tier) are not a spending cap.
+DuckDB is the local default. Choose BigQuery to run the showcase in a Google Cloud project. **Live deployment and recovery are unverified.** Use a disposable project, review every plan and set a budget alert. [Free usage allowances](https://cloud.google.com/bigquery/pricing#free-usage-tier) are not a spending cap.
+
+## Swapping the warehouse
+
+`make setup` installs the `dbt-oss` 2.0.15 binary with its warehouse drivers. No separate Python dbt adapters are needed. `make setup-gcp` adds the BigQuery clients for ingestion and contract checks.
+
+| Warehouse | Sandbox target | Setup and storage | Showcase |
+| --- | --- | --- | --- |
+| DuckDB | `--target duckdb` (default) | `make setup`; local file at `DUCKDB_PATH`, no cloud credentials | `make demo-pass`, `make demo-fail` |
+| BigQuery | `--target bigquery` | `make setup` then `make setup-gcp`; Application Default Credentials (ADC) and OpenTofu-managed datasets in `GCP_PROJECT` | `make gcp-demo-pass`, `make gcp-demo-fail` |
+| Snowflake | Not implemented | No project configuration | — |
+| Databricks | Not implemented | No project configuration | — |
+
+The sandbox target selects the dlt destination, contract checks and dbt target together. The reviewed ODCS agreement and business keys stay the same. Changing destinations does not copy landing data or vault history between warehouses.
 
 ## Disposable sandbox
 
-**First-load limitation:** the [quickstart](../terraform/examples/quickstart/main.tf) creates the vault dataset, not its tables. The [generated SQL](../dataform/definitions/generated/sandbox.js) checks those tables for existing rows even on the first run, so `make demo-pass` can fail on an empty vault. Use the [local preview](../README.md#try-it-locally) to explore the contract without provisioning anything.
-
-Complete the [full setup](local-development.md#full-setup) and install the Google Cloud CLI. The samples have fixed dates: set `updated_at` in both [green](../sample_data/green/orders.json) and [red](../sample_data/red/orders.json) orders to recent UTC timestamps before loading, or the 24-hour freshness check can fail independently of the sale values.
-
-`make up` and `make down` pass `GCP_PROJECT` to OpenTofu as `project_id`. `GCP_LOCATION` defaults to `US` and must match the quickstart region. The showcase also accepts `DATASET_PREFIX` and `ENV` overrides.
+Install [local prerequisites](local-development.md), OpenTofu 1.9+ and the Google Cloud CLI. Use an identity allowed to enable APIs, manage the sandbox datasets and tables, and run BigQuery jobs. From the repository root:
 
 ```bash
+make setup
+make setup-gcp
 gcloud auth application-default login
 export GCP_PROJECT=your-project-id
-make up         # Compile the showcase contract and apply the quickstart
+export GCP_LOCATION=US            # default BigQuery location
+export DATASET_PREFIX=odcs_demo   # default landing dataset
+make gcp-up                      # review the plan before approving
 ```
 
-Follow the [trading week walkthrough](demo-guide.md) for the initial load, replay, loyalty change and failed contract check. Run the red batch last: appending green rows cannot remove failed records.
+`make gcp-up` compiles the [showcase contract](../contracts/showcase/sandbox_retail/contract.odcs.yaml) and applies the [quickstart](../terraform/examples/quickstart/main.tf). Keep the exported values unchanged through teardown. `DATASET_PREFIX` becomes `landing_dataset` in `generated_contracts.auto.tfvars.json`. With the defaults, OpenTofu creates:
+
+- `odcs_demo` and its initial landing tables. dlt owns subsequent physical schema changes; OpenTofu ignores changes to the table schemas.
+- `odcs_demo_staging`, `odcs_demo_raw_vault` and `odcs_demo_information_marts`. dbt builds models in the selected warehouse; creating a dataset does not populate it.
+
+```bash
+make gcp-demo-pass
+make gcp-demo-fail
+```
+
+Both targets pass `--target bigquery` to `odcs-control sandbox run`. Follow the [trading week walkthrough](demo-guide.md) for replay and loyalty changes before running the red batch. Expect `make gcp-demo-fail` to exit non-zero. Confirm the red records breach the contract and stop the pipeline before dbt; an authentication or setup error is not a successful demonstration. Run red last because appending green rows cannot remove failed records.
 
 ### Cleanup
 
-**Clean up even after a failed run.** The quickstart defaults to local OpenTofu state, application-default credentials and `sandbox_mode = true`. Review the destroy plan for the landing, staging and vault datasets and their contents.
+**Clean up even after a failed run.** Keep the quickstart's local OpenTofu state until cleanup completes. Review the destroy plan: `sandbox_mode = true` by default, so all four datasets and their contents will be removed.
 
 ```bash
-make down
+make gcp-down
 ```
 
-The runner writes the gitignored `dataform/.df-credentials.json` and updates the project and location in `dataform/workflow_settings.yaml`. Review the diff and restore only demo changes:
-
-```bash
-git diff -- dataform sample_data
-git restore -p -- dataform/workflow_settings.yaml dataform/includes/contracts.json sample_data
-```
+The quickstart leaves enabled APIs and the project in place. Check the project for remaining billable resources.
 
 ## Persistent environments
+
+**Upgrading an existing environment?** The plan can delete the previous managed transformation repository and replace its service account. Back up any work in that repository and review identity changes before approving the plan.
 
 ### Bootstrap
 
@@ -43,7 +63,7 @@ cp terraform/bootstrap/terraform.tfvars.example terraform/bootstrap/terraform.tf
 make infra-bootstrap
 ```
 
-Configure the environment backend from the bootstrap outputs. Both environment roots otherwise default to local state.
+Bootstrap creates a versioned state bucket and a GitHub deployment identity with Workload Identity Federation. Check `github_repository` and the broad [deployment roles](../terraform/bootstrap/main.tf) before applying. Configure a `backend "gcs"` block in each environment using the bootstrap bucket and a unique state prefix. Both environment roots otherwise default to local state.
 
 ### Development
 
@@ -55,7 +75,9 @@ make infra-plan ENV=dev
 make infra-apply ENV=dev
 ```
 
-The persistent environment aligns dataset names with Dataform and ODCS: `retail_raw`, `raw_vault` and `information_marts`. Ephemeral environments append a run-specific suffix. Destroy resources only after reviewing the intended plan and impact.
+The curated PostgreSQL pipeline uses `retail_raw`, `staging`, `raw_vault` and `information_marts`. These are separate from the prefixed JSON sandbox datasets. Match the runtime location to the environment's `region` (default `australia-southeast1`). Ephemeral environments append a run-specific suffix to each dataset; configure the runtime to match. Both environment roots allow deletion of non-empty datasets and artefact buckets. Review any replacement or destroy plan carefully.
+
+The [runtime identities](../terraform/modules/iam/main.tf) can run BigQuery jobs. `ingest` and `dbt` can edit data and `verify` can read it. These grants are project-wide; use a dedicated project and restrict access to the required datasets before production. Provisioning identities does not automatically switch the local runner away from ADC.
 
 ## Scaling beyond the sandbox
 
@@ -69,7 +91,7 @@ Tally & Twill Group can bring each operational store into the same BigQuery Data
 | Salesforce | Evaluate Datastream for Salesforce or managed CDC such as Fivetran. Land changes append-only and keep consent and loyalty in source-split Satellites. |
 | Contract catalogue | `make docs-export` renders static HTML for readers. Point DataHub OSS's native `odcs` ingestion at the reviewed YAML, not the HTML. |
 
-The [sandbox](../dataform/includes/datavault.js) hashes a business key and its collision code with SHA256. Different codes keep two systems' customer `1001` distinct; they do not prove the records identify the same person. Agree on identity links, composite keys and effective dates before combining sources.
+Different collision codes keep two systems' customer `1001` distinct; they do not prove the records identify the same person. Agree on identity links, composite keys and effective dates before combining sources.
 
 ## Sandbox-to-production hardening
 
@@ -85,7 +107,7 @@ The [sandbox](../dataform/includes/datavault.js) hashes a business key and its c
 
 - Apply and validate OpenTofu against a real project, including repeat runs and recovery.
 - Verify dlt authentication and contract tests with workload identity or ADC.
-- Configure the Dataform repository connection and runtime identity.
+- Verify the dbt BigQuery target, dataset permissions and runtime identity.
 - Add the Cloud Run runner, hosted UI and scheduler if required.
 - Add a hosted PostgreSQL source only if the demo must be fully cloud-hosted.
 - Enable deployment workflows only after their credentials, variables and cleanup have been tested.

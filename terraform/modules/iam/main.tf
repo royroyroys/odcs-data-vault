@@ -1,13 +1,12 @@
 locals {
-  identities = toset(["ingest", "dataform", "verify"])
   roles = {
-    ingest   = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
-    dataform = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
-    verify   = toset(["roles/bigquery.dataViewer", "roles/bigquery.jobUser"])
+    ingest = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
+    dbt    = toset(["roles/bigquery.dataEditor", "roles/bigquery.jobUser"])
+    verify = toset(["roles/bigquery.dataViewer", "roles/bigquery.jobUser"])
   }
   bindings = distinct(flatten([
-    for identity in local.identities : [
-      for role in local.roles[identity] : {
+    for identity, roles in local.roles : [
+      for role in roles : {
         identity = identity
         role     = role
       }
@@ -16,7 +15,7 @@ locals {
 }
 
 resource "google_service_account" "runtime" {
-  for_each = local.identities
+  for_each = toset(keys(local.roles))
 
   account_id   = "odcs-${each.value}-${var.name_suffix}"
   display_name = "ODCS ${each.value} ${var.name_suffix}"

@@ -1,0 +1,16 @@
+name: contract_vault
+version: "1.0.0"
+config-version: 2
+profile: contract_vault
+
+models:
+  contract_vault:
+    staging:
+      +schema: staging
+      +materialized: view
+    raw_vault:
+      +schema: raw_vault
+      +materialized: incremental
+    marts:
+      +schema: information_marts
+      +materialized: table

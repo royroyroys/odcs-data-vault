@@ -22,6 +22,7 @@ def run_pipeline(
     policy_name: str = "controlled",
     environment_name: str = "local",
     root: Path | None = None,
+    target: str = "duckdb",
 ) -> dict[str, Any]:
     root = root or find_repo_root()
     environment = load_environment(environment_name, root)
@@ -36,16 +37,18 @@ def run_pipeline(
                 f"Drift policy {policy_name} blocked the pipeline. See {drift.record.run_id}."
             )
 
-        stages["ingestion"] = run_ingestion(pipeline_name, policy_name, environment_name, root)
-        raw_result = verify_raw(pipeline_name)
+        stages["ingestion"] = run_ingestion(
+            pipeline_name, policy_name, environment_name, root, target
+        )
+        raw_result = verify_raw(pipeline_name, target)
         stages["raw_contract"] = _result(raw_result)
         _require_success("raw contract verification", raw_result)
 
-        transform_result = run_transformation(pipeline_name)
-        stages["dataform"] = _result(transform_result)
-        _require_success("Dataform execution", transform_result)
+        transform_result = run_transformation(pipeline_name, target=target)
+        stages["dbt"] = _result(transform_result)
+        _require_success("dbt execution", transform_result)
 
-        product_result = verify_products(pipeline_name)
+        product_result = verify_products(pipeline_name, target)
         stages["product_contract"] = _result(product_result)
         _require_success("consumer contract verification", product_result)
 

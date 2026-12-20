@@ -7,7 +7,6 @@ variable "services" {
   default = [
     "bigquery.googleapis.com",
     "cloudresourcemanager.googleapis.com",
-    "dataform.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "storage.googleapis.com",

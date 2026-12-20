@@ -2,12 +2,12 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 3fcf7cd7-1a11-404e-9425-aa3414087c19
 name: sandbox_retail
-version: 1.1.1
+version: 1.2.0
 status: active
 domain: sandbox
 description:
   purpose: A till at Tally & Twill Group just came back online. Check its receipts before Monday's sales report.
-  usage: Check synthetic POS and returns kiosk batches before updating vault history. The sandbox does not publish the customer_orders mart.
+  usage: Check synthetic POS and returns kiosk batches before updating vault history. Publish customer_orders in an isolated sandbox schema.
 team:
   name: Data Platform
   description: Operates the control plane and Data Vault for Tally & Twill Group. Retail Operations supplies the store JSON feeds.
@@ -17,6 +17,10 @@ tags:
   - bigquery
   - data-vault
 servers:
+  - server: duckdb
+    type: duckdb
+    database: ${DUCKDB_PATH:-.artifacts/warehouse.duckdb}
+    schema: ${DATASET_PREFIX:-odcs_demo}
   - server: bigquery
     type: bigquery
     project: ${GCP_PROJECT}
@@ -51,7 +55,17 @@ schema:
         value: sandbox_landing
     quality:
       - metric: rowCount
+        dimension: coverage
         mustBeGreaterThan: 0
+      - type: sql
+        dimension: consistency
+        description: Require one customer per business key within each load.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, customer_id FROM ${DATASET_PREFIX:-odcs_demo}.customers
+            GROUP BY _dlt_load_id, customer_id HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
     properties:
       - name: customer_id
         logicalType: integer
@@ -63,6 +77,7 @@ schema:
             value: freeze
         quality:
           - metric: nullValues
+            dimension: completeness
             mustBe: 0
       - name: email
         logicalType: string
@@ -115,7 +130,7 @@ schema:
         - question: Does the revenue synonym make order_total recognised net revenue?
           answer: No. Landing may include retries and rejected receipts. Use a curated mart and reconcile returns against the ledger.
       constraints:
-        - constraint: Reject negative order_total values before Dataform updates the vault. Zero is valid.
+        - constraint: Reject negative order_total values before dbt updates the vault. Zero is valid.
     customProperties:
       - property: ingestion.writeDisposition
         value: append
@@ -131,10 +146,21 @@ schema:
         value: sandbox_landing
     quality:
       - metric: rowCount
+        dimension: coverage
         mustBeGreaterThan: 0
       - type: sql
+        dimension: accuracy
         description: Reject any order with a negative total before it reaches the raw vault.
         query: SELECT COUNT(*) AS violations FROM ${DATASET_PREFIX:-odcs_demo}.orders WHERE order_total < 0
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Require one order per business key within each load.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, order_id FROM ${DATASET_PREFIX:-odcs_demo}.orders
+            GROUP BY _dlt_load_id, order_id HAVING COUNT(*) > 1
+          ) AS duplicates
         mustBe: 0
     properties:
       - name: order_id
@@ -146,6 +172,7 @@ schema:
             value: freeze
         quality:
           - metric: nullValues
+            dimension: completeness
             mustBe: 0
       - name: customer_id
         logicalType: integer

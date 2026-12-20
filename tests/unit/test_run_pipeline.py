@@ -28,7 +28,7 @@ def test_blocked_drift_stops_before_ingestion(tmp_path: Path) -> None:
     transform.assert_not_called()
 
 
-def test_raw_contract_failure_stops_before_dataform(tmp_path: Path) -> None:
+def test_raw_contract_failure_stops_before_dbt(tmp_path: Path) -> None:
     failed = CommandResult(command=("datacontract", "test"), returncode=4, output="raw failed")
     with (
         patch(f"{MODULE}.load_environment", return_value=SimpleNamespace(artifacts_dir=tmp_path)),

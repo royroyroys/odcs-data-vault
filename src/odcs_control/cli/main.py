@@ -69,7 +69,7 @@ def _doctor(args: argparse.Namespace) -> int:
             },
             "executables": {
                 name: shutil.which(name) or "not found"
-                for name in ("datacontract", "dlt", "npm", "tofu", "docker")
+                for name in ("datacontract", "dlt", "dbt", "tofu", "docker")
             },
             "repository": repository,
         },
@@ -106,7 +106,7 @@ def _contracts(args: argparse.Namespace) -> int:
             _emit_result(args, result)
         failed = any(not result.succeeded for result in results)
         if not failed:
-            print("HTML catalog written to .artifacts/contract-catalog/")
+            print("HTML catalogue written to .artifacts/contract-catalog/")
         return 4 if failed else 0
 
     if args.action == "compile":
@@ -153,21 +153,23 @@ def _drift(args: argparse.Namespace) -> int:
 def _ingest(args: argparse.Namespace) -> int:
     from odcs_control.application.run_ingestion import run_ingestion
 
-    _emit(args, run_ingestion(args.pipeline, args.policy, args.environment))
+    _emit(args, run_ingestion(args.pipeline, args.policy, args.environment, target=args.target))
     return 0
 
 
 def _pipeline(args: argparse.Namespace) -> int:
     from odcs_control.application.run_pipeline import run_pipeline
 
-    _emit(args, run_pipeline(args.pipeline, args.policy, args.environment))
+    _emit(args, run_pipeline(args.pipeline, args.policy, args.environment, target=args.target))
     return 0
 
 
 def _transform(args: argparse.Namespace) -> int:
     from odcs_control.application.run_transformation import run_transformation
 
-    result = run_transformation("retail_postgres", compile_only=args.action == "compile")
+    result = run_transformation(
+        args.pipeline, compile_only=args.action == "compile", target=args.target
+    )
     _emit_result(args, result)
     return 0 if result.succeeded else 5
 
@@ -179,19 +181,14 @@ def _verify(args: argparse.Namespace) -> int:
         verify_source,
     )
 
-    if args.action == "all":
-        results = [verify_source(args.pipeline)]
-        if results[-1].succeeded:
-            results.append(verify_raw(args.pipeline))
-        if results[-1].succeeded:
-            results.append(verify_products(args.pipeline))
-    else:
-        verify = {
-            "source": verify_source,
-            "raw": verify_raw,
-            "products": verify_products,
-        }[args.action]
-        results = [verify(args.pipeline)]
+    results = []
+    if args.action == "source" or (args.action == "all" and args.pipeline):
+        results.append(verify_source(args.pipeline or "retail_postgres"))
+    for action, verify in (("raw", verify_raw), ("products", verify_products)):
+        if results and not results[-1].succeeded:
+            break
+        if args.action in (action, "all"):
+            results.append(verify(args.pipeline, args.target))
     return _finish_results(args, results)
 
 
@@ -242,8 +239,26 @@ def _ui(args: argparse.Namespace) -> int:
 def _sandbox(args: argparse.Namespace) -> int:
     from odcs_control.application.run_sandbox import run_sandbox
 
-    result = run_sandbox(args.payload_dir)
-    _emit(args, result)
+    result = run_sandbox(args.payload_dir, target=args.target)
+    if args.output_format == "json":
+        _emit(args, result)
+    else:
+        stages = result["stages"]
+        load = stages["load"]
+        print(f"dlt appended {', '.join(load['tables'])} to {args.target}:{load['dataset']}")
+        for name in ("contract_test", "dbt_build", "product_contract"):
+            if name not in stages:
+                break
+            stage = stages[name]
+            status = "FAIL" if stage["returncode"] else "PASS"
+            print(f"{name}: {status}")
+            output = stage["output"]
+            if stage["returncode"]:
+                print(output[output.rfind("🔴") :] if "🔴" in output else output)
+            elif output:
+                print(output.splitlines()[-1])
+        if "halted" in stages:
+            print(stages["halted"])
     return 0 if result["status"] == "succeeded" else 4
 
 
@@ -301,10 +316,14 @@ def _group(commands: Any, name: str, help_text: str) -> Any:
     return parser.add_subparsers(dest="action", metavar="ACTION")
 
 
+def _target(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--target", choices=("duckdb", "bigquery"), default="duckdb")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="odcs-control",
-        description="Coordinate ODCS contracts, dlt ingestion, Dataform and alignment checks.",
+        description="Coordinate ODCS contracts, dlt ingestion, dbt and alignment checks.",
     )
     parser.set_defaults(parser=parser)
     parser.add_argument(
@@ -330,7 +349,7 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--contract")
     command = _command(group, "compile", _contracts, "Compile showcase contracts")
     command.add_argument("--check", action="store_true", help="Fail if outputs are stale")
-    _command(group, "export-html", _contracts, "Export contracts as a static HTML catalog")
+    _command(group, "export-html", _contracts, "Export contracts as a static HTML catalogue")
     for action in ("test", "changelog", "breaking"):
         command = _command(group, action, _contracts, f"Run contract {action}")
         command.add_argument("--contract", required=True)
@@ -356,17 +375,23 @@ def _parser() -> argparse.ArgumentParser:
     ):
         group = _group(commands, name, help_text)
         command = _command(group, "run", handler, help_text)
+        _target(command)
         command.add_argument("pipeline")
         command.add_argument("--policy", default="controlled")
 
-    group = _group(commands, "transform", "Compile or execute Dataform")
-    _command(group, "compile", _transform, "Compile Dataform")
-    _command(group, "run", _transform, "Execute Dataform")
+    group = _group(commands, "transform", "Compile or execute dbt")
+    for action in ("compile", "run"):
+        command = _command(group, action, _transform, f"{action.title()} dbt models")
+        command.add_argument("--pipeline", help="Use a curated pipeline instead of the showcase")
+        _target(command)
 
     group = _group(commands, "verify", "Verify source, raw and consumer contracts")
     for action in ("source", "raw", "products", "all"):
         command = _command(group, action, _verify, f"Verify {action} contracts")
-        command.add_argument("pipeline", nargs="?", default="retail_postgres")
+        _target(command)
+        command.add_argument(
+            "pipeline", nargs="?", help="Curated pipeline (default: showcase for warehouse checks)"
+        )
 
     group = _group(commands, "scenarios", "Run reversible local drift scenarios")
     _command(group, "list", _scenarios, "List scenarios")
@@ -380,6 +405,7 @@ def _parser() -> argparse.ArgumentParser:
     group = _group(commands, "sandbox", "Run the green/red showcase demo")
     _command(group, "preview", _preview, "Compare sample batches locally without loading data")
     command = _command(group, "run", _sandbox, "Load payloads, gate, then transform")
+    _target(command)
     command.add_argument("payload_dir", help="Directory of *.json payloads, one per table")
 
     group = _group(commands, "runs", "Inspect local run evidence")

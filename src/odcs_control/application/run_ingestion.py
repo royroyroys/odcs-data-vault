@@ -14,6 +14,7 @@ def run_ingestion(
     policy_name: str = "controlled",
     environment_name: str = "local",
     root: Path | None = None,
+    target: str = "duckdb",
 ) -> dict[str, Any]:
     root = root or find_repo_root()
     environment = load_environment(environment_name, root)
@@ -23,7 +24,7 @@ def run_ingestion(
     record = store.start_run("ingest", environment_name, pipeline_name, policy_name)
     try:
         module = importlib.import_module(f"odcs_control.pipelines.{pipeline_name}")
-        serialised = module.run(pipeline, policy).asdict()
+        serialised = module.run(pipeline, policy, target).asdict()
         store.write_json(record.run_id, "dlt-load-info.json", serialised)
         record = record.finish(RunStatus.SUCCEEDED, "dlt ingestion completed")
         store.finish_run(record)

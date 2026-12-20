@@ -12,7 +12,7 @@ contract:
   bigquery_server: bigquery
 destination:
   dataset: retail_raw
-dataform:
-  project_dir: dataform
+dbt:
+  project_dir: dbt
   product_contract: contracts/products/customer_orders/contract.odcs.yaml
   product_server: bigquery

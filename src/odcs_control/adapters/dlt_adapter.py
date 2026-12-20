@@ -2,10 +2,51 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, cast
 
 from odcs_control.domain.ingestion import DltResourceConfig
+from odcs_control.settings import duckdb_path, resolve_project
+
+
+def load(
+    root: Path,
+    target: str,
+    dataset: str,
+    name: str,
+    data: Any,
+    schema: Any,
+) -> Any:
+    """Close the writer before the contract and dbt processes open the same file."""
+    import dlt
+
+    def run(destination: Any) -> Any:
+        pipeline = dlt.pipeline(
+            pipeline_name=f"{name}_to_{target}",
+            pipelines_dir=str(root / ".dlt-pipelines"),
+            destination=destination,
+            dataset_name=dataset,
+        )
+        return pipeline.run(data, schema=schema)
+
+    if target == "bigquery":
+        return run(
+            dlt.destinations.bigquery(
+                project_id=resolve_project(), location=os.environ.get("GCP_LOCATION", "US")
+            )
+        )
+    if target != "duckdb":
+        raise ValueError(f"Unknown destination: {target}")
+
+    import duckdb
+
+    path = duckdb_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # DuckDB 2 writes a newer storage format than the dbt-oss 2.0 driver can open.
+    with duckdb.connect(str(path), config={"storage_compatibility_version": "v1.5.0"}) as db:
+        return run(dlt.destinations.duckdb(db))
 
 
 def apply_resource_config(resource: Any, config: DltResourceConfig) -> None:

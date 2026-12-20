@@ -8,29 +8,8 @@
     "gross_order_total_aud": 280.0,
     "shipping_aud": 10.0,
     "updated_at": "2026-06-02T01:15:00Z",
-    "agency_checkout_extension": "express"
-  },
-  {
-    "order_id": 5002,
-    "customer_id": 1002,
-    "channel": "pos",
-    "financial_status": "paid",
-    "is_cancelled": false,
-    "gross_order_total_aud": 55.0,
-    "shipping_aud": 0.0,
-    "updated_at": "2026-06-02T02:15:00Z",
-    "agency_checkout_extension": "register"
-  },
-  {
-    "order_id": 5003,
-    "customer_id": 1001,
-    "channel": "pos",
-    "financial_status": "partially_refunded",
-    "is_cancelled": false,
-    "gross_order_total_aud": 110.0,
-    "shipping_aud": 0.0,
-    "updated_at": "2026-06-02T03:15:00Z",
-    "agency_checkout_extension": "register"
+    "agency_checkout_extension": "express",
+    "customer_segment": "member"
   },
   {
     "order_id": 5004,
@@ -41,7 +20,8 @@
     "gross_order_total_aud": 88.0,
     "shipping_aud": 0.0,
     "updated_at": "2026-06-02T04:15:00Z",
-    "agency_checkout_extension": "express"
+    "agency_checkout_extension": "express",
+    "customer_segment": "member"
   },
   {
     "order_id": 5005,
@@ -52,17 +32,7 @@
     "gross_order_total_aud": 88.0,
     "shipping_aud": 0.0,
     "updated_at": "2026-06-02T05:15:00Z",
-    "agency_checkout_extension": "express"
-  },
-  {
-    "order_id": 5006,
-    "customer_id": 1002,
-    "channel": "pos",
-    "financial_status": "refunded",
-    "is_cancelled": false,
-    "gross_order_total_aud": 55.0,
-    "shipping_aud": 0.0,
-    "updated_at": "2026-06-02T06:15:00Z",
-    "agency_checkout_extension": "register"
+    "agency_checkout_extension": "express",
+    "customer_segment": "member"
   }
 ]

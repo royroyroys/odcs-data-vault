@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 69ae3b7e-509b-4dee-94c7-50b8b7418bbd
 name: commercial_margin
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: commercial
 description:
@@ -25,10 +25,10 @@ schema:
     logicalType: object
     physicalType: table
     context:
-      instructions: Aggregate eligible order lines by channel and loyalty_tier. Sum net_margin_aud, not percentages.
+      instructions: Aggregate eligible order lines by channel and loyalty_tier. Sum gross_margin_aud, not percentages.
       verifiedStatements:
         - question: Which field represents GAAP Net Revenue in this simulation?
-          answer: Sum net_merchandise_sales_ex_gst after discounts and refunds. Exclude GST, shipping, gift cards and cancelled orders. Never sum Shopify gross_order_total_aud.
+          answer: Sum net_merchandise_sales_ex_gst after discounts and refunds. Exclude GST, shipping, gift cards and cancelled orders. Never sum gross_order_total_aud.
         - question: How is merchandise margin calculated?
           answer: Subtract net_quantity times landed_unit_cogs_aud for the matching SKU and centre from net merchandise sales. Costs and loyalty tiers are current, not historical at sale.
       constraints:
@@ -43,6 +43,7 @@ schema:
         required: true
         quality:
           - {metric: duplicateValues, mustBe: 0}
+      - {name: order_hk, logicalType: string, required: true}
       - {name: order_id, logicalType: integer, required: true}
       - {name: customer_id, logicalType: integer, required: true}
       - {name: sku, logicalType: string, required: true}
@@ -66,7 +67,14 @@ schema:
         semanticType: measure
         quality:
           - {metric: nullValues, mustBe: 0}
+      - name: gross_margin_aud
+        logicalType: number
+        required: true
+        semanticType: measure
+        description: Net merchandise sales excluding GST less landed cost of retained units.
       - name: net_margin_aud
+        deprecated: true
+        description: Compatibility alias for gross_margin_aud. This is not net profit.
         logicalType: number
         required: true
         semanticType: measure

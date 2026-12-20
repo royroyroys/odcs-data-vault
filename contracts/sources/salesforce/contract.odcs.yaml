@@ -2,12 +2,12 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 159cc541-a1c8-4ca9-b3a2-7f88672b94d4
 name: salesforce_customers
-version: 1.0.0
+version: 2.0.0
 status: active
 domain: loyalty
 description:
   purpose: Assign current Salesforce CRM and Loyalty cohorts without distributing contact details.
-  usage: Simulated contact export. Join via shopify_customer_ref, never by coincident numeric IDs.
+  usage: Simulated contact export. Join via shopify_customer_ref or pos_customer_ref, never by coincident numeric IDs.
 team:
   name: Marketing & CX
 servers:
@@ -29,7 +29,7 @@ schema:
       - {property: ingestion.writeDisposition, value: append}
       - {property: ingestion.driftPolicy, value: availability}
       - {property: dv.hub, value: hub_customer}
-      - {property: dv.satellite, value: sat_salesforce_customers}
+      - {property: dv.satellite, value: sat_customer_salesforce}
       - {property: dv.recordSource, value: SFDC}
     quality:
       - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
@@ -51,9 +51,19 @@ schema:
             GROUP BY _dlt_load_id, shopify_customer_ref HAVING COUNT(*) > 1
           ) AS duplicates
         mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: A store reference resolves to at most one loyalty cohort per export.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, pos_customer_ref FROM ${DATASET_PREFIX:-odcs_demo}.salesforce_customers
+            GROUP BY _dlt_load_id, pos_customer_ref HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
     properties:
       - {name: sf_contact_id, logicalType: string, required: true, primaryKey: true}
       - {name: shopify_customer_ref, logicalType: integer, required: true}
+      - {name: pos_customer_ref, logicalType: integer, required: true}
       - name: email_sha256
         logicalType: string
         required: true

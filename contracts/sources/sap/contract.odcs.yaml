@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 2ef5e987-90ab-43e1-a52b-9ea60f89c195
 name: sap_material_cogs
-version: 1.0.0
+version: 1.0.1
 status: active
 domain: supply_chain
 description:
@@ -24,13 +24,13 @@ schema:
   - name: sap_material_cogs
     logicalType: object
     physicalType: table
-    description: MARA material joined to MARD-style centre detail, one row per SKU and centre per extract.
+    description: MARA material joined to MARD-style centre detail and MBEW valuation, one row per SKU and centre per extract.
     customProperties:
       - {property: ingestion.writeDisposition, value: append}
       - {property: ingestion.driftPolicy, value: strict}
       - {property: dv.hub, value: hub_product}
       - {property: dv.hubKey, value: sku}
-      - {property: dv.satellite, value: sat_sap_material_cogs}
+      - {property: dv.satellite, value: sat_product_sap}
       - {property: dv.recordSource, value: SAP}
     quality:
       - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}

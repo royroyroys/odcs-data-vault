@@ -1,0 +1,38 @@
+[
+  {
+    "order_id": 5001,
+    "customer_id": 1001,
+    "channel": "pos",
+    "financial_status": "paid",
+    "is_cancelled": false,
+    "gross_order_total_aud": 55.0,
+    "shipping_aud": 0.0,
+    "updated_at": "2026-06-02T02:15:00Z",
+    "customer_segment": "member",
+    "register_extension": "self-service"
+  },
+  {
+    "order_id": 5003,
+    "customer_id": 1002,
+    "channel": "pos",
+    "financial_status": "partially_refunded",
+    "is_cancelled": false,
+    "gross_order_total_aud": 110.0,
+    "shipping_aud": 0.0,
+    "updated_at": "2026-06-02T03:15:00Z",
+    "customer_segment": "member",
+    "register_extension": "self-service"
+  },
+  {
+    "order_id": 5006,
+    "customer_id": 1001,
+    "channel": "pos",
+    "financial_status": "refunded",
+    "is_cancelled": false,
+    "gross_order_total_aud": 55.0,
+    "shipping_aud": 0.0,
+    "updated_at": "2026-06-02T06:15:00Z",
+    "customer_segment": "member",
+    "register_extension": "self-service"
+  }
+]

@@ -9,7 +9,8 @@
     "discount_amount_aud": 1100.0,
     "refund_amount_aud": 0.0,
     "net_merchandise_sales_ex_gst": 90.0,
-    "is_gift_card": false
+    "is_gift_card": false,
+    "product_name": "Merino knit"
   },
   {
     "order_line_id": 902,
@@ -21,6 +22,7 @@
     "discount_amount_aud": 0.0,
     "refund_amount_aud": 0.0,
     "net_merchandise_sales_ex_gst": 50.0,
-    "is_gift_card": false
+    "is_gift_card": false,
+    "product_name": "Canvas tote"
   }
 ]

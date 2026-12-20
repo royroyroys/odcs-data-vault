@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -81,6 +81,9 @@ class NdjsonExport(SettingsModel):
     encoding: Literal["utf-8"]
 
 
+type LandingTable = Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
+
+
 class SourceBinding(SettingsModel):
     platform: str
     owner: str
@@ -88,7 +91,7 @@ class SourceBinding(SettingsModel):
     collision_code: str = Field(pattern=r"^[A-Z][A-Z0-9_]*$")
     drift_policy: str
     transport: RestApi | PostgresSql | CsvBatch | NdjsonExport = Field(discriminator="pattern")
-    feeds: dict[Literal["orders", "order_lines", "costs", "contacts"], str]
+    feeds: dict[Literal["orders", "order_lines", "costs", "contacts"], LandingTable]
     customer_reference: str | None = None
 
 

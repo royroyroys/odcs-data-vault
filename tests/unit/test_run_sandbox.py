@@ -12,9 +12,7 @@ import pytest
 from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.adapters.showcase_sources import mock_api, read_payloads
 from odcs_control.application.preview import load_samples, preview_violations
-from odcs_control.application.run_sandbox import (
-    run_sandbox,
-)
+from odcs_control.application.run_sandbox import run_sandbox
 from odcs_control.settings import find_repo_root, resolve_project, showcase_settings
 
 
@@ -84,6 +82,7 @@ def test_read_payloads_validation(tmp_path: Path) -> None:
         ("salesforce_customers.ndjson", "{}\n{", ":2: invalid NDJSON"),
         ("sap_material_cogs.csv", "sku,sku\n1,2", "duplicate CSV headers"),
         ("sap_material_cogs.csv", "sku,cost\n1", "inconsistent CSV width"),
+        ("sap_material_cogs.csv", 'sku,cost\n1,"unterminated', "invalid CSV"),
         ("unexpected.csv", "x\n1", "Unregistered fixture"),
     ],
 )
@@ -121,6 +120,9 @@ def test_postgres_is_opt_in_and_never_silently_falls_back(monkeypatch) -> None:
     with pytest.raises(ValueError, match="RETAIL_POSTGRES_URL"):
         read_payloads(fixture, registry, postgres=True)
     monkeypatch.setenv("RETAIL_POSTGRES_URL", "postgresql://example.invalid/retail")
+    with pytest.raises(ValueError, match="loopback"):
+        read_payloads(fixture, registry, postgres=True)
+    monkeypatch.setenv("RETAIL_POSTGRES_URL", "host=/tmp,example.invalid dbname=retail")
     with pytest.raises(ValueError, match="loopback"):
         read_payloads(fixture, registry, postgres=True)
 

@@ -6,6 +6,7 @@ from odcs_control.settings import (
     ConfigurationError,
     find_repo_root,
     load_pipeline,
+    showcase_settings,
     validate_repository,
 )
 
@@ -62,3 +63,13 @@ dbt:
 def test_repository_root_is_discovered() -> None:
     root = find_repo_root()
     assert (root / "pyproject.toml").is_file()
+
+
+def test_landing_table_cannot_redirect_fixture_lookup(tmp_path: Path) -> None:
+    registry = Path("config/showcase.yaml")
+    (tmp_path / "config").mkdir()
+    (tmp_path / registry).write_text(
+        registry.read_text().replace("costs: sap_material_cogs", "costs: ../other")
+    )
+    with pytest.raises(ConfigurationError, match="feeds.costs"):
+        showcase_settings(tmp_path)

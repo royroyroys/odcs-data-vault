@@ -139,9 +139,13 @@ def _postgres(transport: PostgresSql, tables: list[str]) -> Payloads:
         raise ValueError(f"Set {transport.connection_url_env} for the local PostgreSQL fixture")
     options = conninfo_to_dict(url)
     host = str(options.get("host", ""))
-    if host not in ("localhost", "127.0.0.1", "::1") and not host.startswith("/"):
+    if "," in host or (host not in ("localhost", "127.0.0.1", "::1") and not host.startswith("/")):
         raise ValueError("Showcase PostgreSQL must use a local socket or loopback")
-    if "service" in options or "hostaddr" in options or os.getenv("PGHOSTADDR"):
+    if (
+        {"service", "hostaddr"} & options.keys()
+        or os.getenv("PGHOSTADDR")
+        or os.getenv("PGSERVICE")
+    ):
         raise ValueError("Use a direct local connection for showcase PostgreSQL")
     with (
         psycopg.connect(url, connect_timeout=5) as connection,
@@ -185,7 +189,11 @@ def read_payloads(
                 for route, table in endpoints.items():
                     payloads[table] = _pages(port, route)
         elif isinstance(transport, CsvBatch):
-            payloads.update({name: _csv(path, transport) for name, path in paths.items()})
+            for name, path in paths.items():
+                try:
+                    payloads[name] = _csv(path, transport)
+                except csv.Error as exc:
+                    raise ValueError(f"{path}: invalid CSV: {exc}") from exc
         elif isinstance(transport, NdjsonExport):
             payloads.update({name: _ndjson(path, transport) for name, path in paths.items()})
         else:

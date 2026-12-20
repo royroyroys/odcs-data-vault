@@ -12,7 +12,7 @@ The supplied workflow installs the pinned Python, dbt-oss and OpenTofu tools, th
 
 - `make check`: Ruff lint and format, ty, unit tests and the [real DuckDB E2E test](../tests/integration/test_duckdb.py). It checks a green build, unchanged replay, one changed loyalty tier, strict schema rejection, invalid ERP and CRM exports, a red landing failure with unchanged vault and mart contents, and quarantine on an unknown SKU. A missing executable or setup failure fails CI.
 - ODCS lint, compiled-artefact freshness and pull-request compatibility checks.
-- PostgreSQL integration scenarios, the checkout-to-DuckDB pipeline, post-revert checks and source contract tests using a temporary service container.
+- PostgreSQL integration scenarios, POS SQL and JSON snapshot parity, the checkout-to-DuckDB pipeline, post-revert checks and source contract tests using a temporary service container.
 - Credential-free dbt parse and compile for DuckDB and BigQuery, including both feed projections.
 - OpenTofu formatting, backend-free initialisation and validation for every runnable root.
 

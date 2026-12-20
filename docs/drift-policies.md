@@ -1,6 +1,6 @@
 # Drift policies
 
-Each ingestible schema object selects one of these central policies with `ingestion.driftPolicy`. The dlt projector resolves that name through `config/policies/`; an unknown name fails lint and compilation. Pipeline code does not maintain a separate policy mapping.
+Each ingestible schema object selects one of these central policies with `ingestion.driftPolicy`. The dlt projector resolves that name through `config/policies/`; an unknown name fails lint and compilation. The [source registry](../config/showcase.yaml) records the expected policy and collision code. Compilation and loading reject mismatches rather than overriding the contract. The dashboard lets you simulate the three possible decisions for an extra POS field without changing the runtime policy.
 
 ## Controlled
 

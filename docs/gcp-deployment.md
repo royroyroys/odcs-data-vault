@@ -29,9 +29,9 @@ export DATASET_PREFIX=odcs_demo   # default landing dataset
 make gcp-up                      # review the plan before approving
 ```
 
-`make gcp-up` compiles the [three showcase agreements](../contracts/showcase/) and applies the [quickstart](../terraform/examples/quickstart/main.tf). Use fresh datasets for this version: applying over an old POS sandbox can delete its landing tables. Keep the exported values unchanged through teardown. `DATASET_PREFIX` becomes `landing_dataset` in `generated_contracts.auto.tfvars.json`. With the defaults, OpenTofu creates:
+`make gcp-up` compiles the [four registered agreements](../config/showcase.yaml) and applies the [quickstart](../terraform/examples/quickstart/main.tf). Use fresh datasets for this version: applying over an old POS sandbox can delete its landing tables. Keep the exported values unchanged through teardown. `DATASET_PREFIX` becomes `landing_dataset` in `generated_contracts.auto.tfvars.json`. With the defaults, OpenTofu creates:
 
-- `odcs_demo` and four initial landing tables. dlt owns subsequent physical schema changes; OpenTofu ignores changes to the table schemas.
+- `odcs_demo` and six initial landing tables. dlt owns subsequent physical schema changes; OpenTofu ignores changes to the table schemas.
 - `odcs_demo_staging`, `odcs_demo_raw_vault` and `odcs_demo_information_marts`. dbt builds models in the selected warehouse; creating a dataset does not populate it.
 
 ```bash
@@ -75,7 +75,7 @@ make infra-plan ENV=dev
 make infra-apply ENV=dev
 ```
 
-The curated PostgreSQL pipeline uses `retail_raw`, `staging`, `raw_vault` and `information_marts`. These are separate from the prefixed JSON sandbox datasets. Match the runtime location to the environment's `region` (default `australia-southeast1`). Ephemeral environments append a run-specific suffix to each dataset; configure the runtime to match. Both environment roots allow deletion of non-empty datasets and artefact buckets. Review any replacement or destroy plan carefully.
+The curated PostgreSQL pipeline uses `retail_raw`, `staging`, `raw_vault` and `information_marts`. These are separate from the prefixed multi-source sandbox datasets. Match the runtime location to the environment's `region` (default `australia-southeast1`). Ephemeral environments append a run-specific suffix to each dataset; configure the runtime to match. Both environment roots allow deletion of non-empty datasets and artefact buckets. Review any replacement or destroy plan carefully.
 
 The [runtime identities](../terraform/modules/iam/main.tf) can run BigQuery jobs. `ingest` and `dbt` can edit data and `verify` can read it. These grants are project-wide; use a dedicated project and restrict access to the required datasets before production. Provisioning identities does not automatically switch the local runner away from ADC.
 
@@ -86,7 +86,7 @@ Tally & Twill Group can bring each operational store into the same BigQuery Data
 | Source or output | Production path |
 | --- | --- |
 | PostgreSQL checkout | Host on Cloud SQL. Use Datastream in append-only CDC mode to retain updates and deletes. |
-| Shopify Plus & POS | Keep receipt IDs and event times to deduplicate retries and link returns to the original sale. |
+| Shopify Plus and Store POS / OMS | Keep receipt IDs and event times to deduplicate retries and link returns to the original sale. |
 | SAP S/4HANA | Use the BigQuery Connector for SAP via SLT for insert-only streaming, not direct database reads. Preserve `MANDT` plus the full object key and a source-specific business key collision code (BKCC). |
 | Salesforce | Evaluate Datastream for Salesforce or managed CDC such as Fivetran. Land changes append-only and keep consent and loyalty in source-split Satellites. |
 | Contract catalogue | `make docs-export` renders static HTML for readers. Point DataHub OSS's native `odcs` ingestion at the reviewed YAML, not the HTML. |

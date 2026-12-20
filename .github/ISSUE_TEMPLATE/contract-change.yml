@@ -10,6 +10,7 @@ body:
         - retail_source
         - customer_orders
         - shopify_orders
+        - pos_orders
         - salesforce_customers
         - sap_material_cogs
         - commercial_margin

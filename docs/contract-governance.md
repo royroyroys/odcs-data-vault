@@ -17,6 +17,7 @@ Ingestion intent lives in standard ODCS `customProperties`, not pipeline code or
 | Schema object | `dv.hub`, `dv.satellite`, `dv.link`, `dv.recordSource` | Namespaced Data Vault compilation mappings. Hub, satellite and record source are required for showcase compilation; link is optional. `dv.recordSource` also supplies the business key collision code. |
 | Schema object | `dv.hubKey` | Optional Hub key when the observation grain differs from the Hub, e.g. SKU for a SKU/centre cost. The primary key still defines Satellite history. |
 | Schema object | `dv.relatedHub`, `dv.relatedKey` | A second Hub and local key column for `dv.link`. With a separate Hub key the Link also includes the source observation ID. |
+| Schema object | `dv.descriptorSatellite`, `dv.descriptorColumn` | Additional source-specific history for a single Hub attribute repeated across many receipts, e.g. a product name. |
 
 `contracts lint` runs both datacontract-cli's ODCS schema validation and strict Pydantic semantic validation. Unknown or misspelt keys in `ingestion.*` and `dv.*`, invalid values and missing Data Vault mappings fail with file, object and property context. Other extension namespaces remain valid ODCS and are not rejected.
 

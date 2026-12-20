@@ -39,7 +39,9 @@ make gcp-demo-pass
 make gcp-demo-fail
 ```
 
-Both targets pass `--target bigquery` to `odcs-control sandbox run`. Follow the [trading week walkthrough](demo-guide.md) for replay and loyalty changes before running the red batch. Expect `make gcp-demo-fail` to exit non-zero. Confirm the red records breach the contract and stop the pipeline before dbt; an authentication or setup error is not a successful demonstration. Run red last because appending green rows cannot remove failed records.
+Both Make targets pass `--target bigquery` to `odcs-control sandbox run`. They use the same simulated inputs as the DuckDB demo, including the JSON snapshot for store orders. For a replay, repeat `make gcp-demo-pass` before running red. The direct CLI examples in the [local walkthrough](demo-guide.md) default to DuckDB.
+
+Expect `make gcp-demo-fail` to exit non-zero. Confirm that the invalid status and excessive discount stop the pipeline before dbt; an authentication or setup error is not a successful demonstration. Run red last because appending green rows cannot remove failed records. `make demo-reset` affects only local DuckDB files.
 
 ### Cleanup
 

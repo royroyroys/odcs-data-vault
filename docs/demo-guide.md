@@ -4,7 +4,17 @@ Commercial Analytics wants to compare online and store margin. Four simulated sy
 
 ## 1. 60-second local showcase: DuckDB + dbt 2.0, zero cloud
 
-Run `make setup` with Make and uv 0.14.x, then `make demo-pass`. Use a new `DUCKDB_PATH` if upgrading from an earlier sandbox. The default `.artifacts/warehouse.duckdb` is disposable. No Docker, Google credentials or OpenTofu are needed.
+Start in the repository root with Make and uv 0.14.x. No Docker, Google credentials or OpenTofu are needed. The counts below assume a fresh file and the default `DATASET_PREFIX=odcs_demo`. If you already ran the [quickstart](../README.md#try-it-locally), you can inspect that green run without loading it again.
+
+```bash
+make setup
+export PATH="$(uv tool dir --bin):$PATH"  # For direct CLI calls outside Make
+export RUNTIME__DLTHUB_TELEMETRY=false DBT_SEND_ANONYMOUS_USAGE_STATS=false
+export RUNTIME__LOG_LEVEL=WARNING
+make demo-pass
+```
+
+The default file is `.artifacts/warehouse.duckdb`. To isolate this walkthrough, export `DUCKDB_PATH` **before** the first load and keep it set in the same shell. Run the red batch last: the landing gate checks every retained batch.
 
 ### Monday: reconcile margin
 
@@ -32,17 +42,22 @@ product_contract: PASS
 🟢 Data contract is valid. Ran 43 checks. Took 0.534959 seconds.
 ```
 
-The 83 dbt results are 27 models and 56 tests. Open the file read-only and close the session before another load. For example:
+The 83 dbt results are 27 models and 56 tests. Run this from the same shell to reconcile the mart. The connection closes before the next load. If you changed `DATASET_PREFIX`, replace `odcs_demo` in the SQL examples.
 
 ```bash
-uv run --extra pipeline python -c "import duckdb; print(duckdb.connect('.artifacts/warehouse.duckdb', read_only=True).sql('select * from odcs_demo_information_marts.commercial_margin order by order_line_id'))"
-```
+uv run --extra pipeline python - <<'PY'
+import os
+import duckdb
 
-```sql
-SELECT channel, loyalty_tier, COUNT(*) AS lines,
-       SUM(net_merchandise_sales_ex_gst) AS sales, SUM(gross_margin_aud) AS margin
-FROM odcs_demo_information_marts.commercial_margin
-GROUP BY channel, loyalty_tier ORDER BY channel, loyalty_tier;
+path = os.getenv("DUCKDB_PATH", ".artifacts/warehouse.duckdb")
+with duckdb.connect(path, read_only=True) as db:
+    db.sql("""
+        SELECT channel, loyalty_tier, COUNT(*) AS lines,
+               SUM(net_merchandise_sales_ex_gst) AS sales, SUM(gross_margin_aud) AS margin
+        FROM odcs_demo_information_marts.commercial_margin
+        GROUP BY channel, loyalty_tier ORDER BY channel, loyalty_tier
+    """).show()
+PY
 ```
 
 | Channel | Cohort | Lines | Sales (AUD) | Margin (AUD) |
@@ -55,24 +70,46 @@ Online order `5001` has a gross total of A$280. Remove A$10 shipping, an A$50 gi
 
 ### Wednesday: a loyalty upgrade
 
-Three systems use customer number `1001`. The [same-as Link](../dbt/models/raw_vault/lnk_customer_same_as.sql) connects `SFDC:1001` to `SHOP:1002` and `POS:1001` via explicit references. `SHOP:1001` belongs to a different contact. Query the history:
+Replay `make demo-pass` once. Landing grows from 19 to 38 rows; the 19 Hub, 18 Link, 28 Satellite and four mart rows stay unchanged.
+
+Now change one loyalty tier in a temporary copy, leaving the reviewed samples untouched. This command **appends** the modified batch to your walkthrough database.
+
+```bash
+batch=$(mktemp -d)
+cp sample_data/green/* "$batch/"
+sed 's/"Silver"/"Platinum"/' sample_data/green/salesforce_customers.ndjson > "$batch/salesforce_customers.ndjson"
+uv run --extra pipeline odcs-control sandbox run "$batch"
+```
+
+Three systems use customer number `1001`. The [same-as Link](../dbt/models/raw_vault/lnk_customer_same_as.sql) connects `SFDC:1001` to `SHOP:1002` and `POS:1001` via explicit references. `SHOP:1001` belongs to a different contact. Run this SQL in DuckDB, or substitute it into `db.sql(...)` above:
 
 ```sql
-SELECT h.customer_bk, s.shopify_customer_ref, s.loyalty_tier, s._load_dts
+SELECT h.customer_bk, s.shopify_customer_ref, s.pos_customer_ref, s.loyalty_tier, s._load_dts
 FROM odcs_demo_raw_vault.hub_customer AS h
 JOIN odcs_demo_raw_vault.sat_customer_salesforce AS s USING (customer_hk)
 WHERE h._record_source = 'SFDC' AND h.customer_bk = '1001'
 ORDER BY s._load_id;
 ```
 
-Replay `make demo-pass`: landing grows from 19 to 38 rows; the 19 Hub, 18 Link, 28 Satellite and four mart rows stay unchanged. Change only `Silver` to `Platinum` in the first synthetic contact, then repeat. The old tier remains, one Satellite row is added and line `104` moves cohort. Restore the file afterwards. `_load_dts` records processing time, not the tier's effective date.
+Expect `Silver` then `Platinum`. Only the CRM Satellite grows, from two rows to three. Line `104` moves cohort without changing total margin. `_load_dts` records processing time, not the tier's effective date. Replaying the original green batch now records a return to `Silver`.
 
 ### Thursday: a seasonal SKU has no cost
 
-The [integration test](../tests/integration/test_duckdb.py) changes line `101` to `SEASONAL-NEW` in an isolated copy. To reproduce it, copy the six green files to `.artifacts/seasonal/`, change that line's `sku`, then run:
+The [integration test](../tests/integration/test_duckdb.py) gives line `101` a SKU with no matching cost. Reproduce it in a separate database so the main walkthrough stays trusted:
 
 ```bash
-DUCKDB_PATH=.artifacts/seasonal.duckdb uv run --extra pipeline odcs-control sandbox run .artifacts/seasonal
+seasonal=$(mktemp -d)
+cp sample_data/green/* "$seasonal/"
+uv run python - "$seasonal/shopify_order_lines.json" <<'PY'
+import json, sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = json.loads(path.read_text())
+next(line for line in lines if line["order_line_id"] == 101)["sku"] = "SEASONAL-NEW"
+path.write_text(json.dumps(lines))
+PY
+DUCKDB_PATH="$seasonal/warehouse.duckdb" uv run --extra pipeline odcs-control sandbox run "$seasonal"
 ```
 
 Landing passes. A left join preserves the line with null cost and margin. The [product agreement](../contracts/products/commercial_margin/contract.odcs.yaml) fails, the CLI exits 4 and reports **QUARANTINED (untrusted)**. This is a publication decision, not a rollback or permission change. Do not serve that table. Correct the mapping or supply an approved cost snapshot and rerun both gates.
@@ -94,11 +131,15 @@ rather than dollars.: Actual custom_sql(shopify_order_lines) was 1, expected = 0
 Contract test failed; dbt was not executed.
 ```
 
-The CLI exits 4 and Make returns non-zero. Thirteen rows remain in landing for triage. The gate scans all loads: replaying green cannot hide rejected data. Do not bypass the gate by invoking dbt directly. `make demo-reset` deletes the selected file, including any checkout schemas.
+The CLI exits 4 and Make returns non-zero. All 13 rows from the red batch remain in landing for triage. The vault and mart still reflect the last successful build. [Inspect or reset the failed run](operations.md) before starting another demonstration.
 
 ## 2. PostgreSQL drift scenarios & NiceGUI
 
-Run `make preview` or `make ui` and open [the dashboard](http://127.0.0.1:8080). Select **Red sample**. Correct `settled` to `paid` and recheck. **STOP** remains until the excessive discount is also corrected. Try `11` and then **Reset**. Toggle the POS policy for `register_extension`: controlled → review, strict → block, availability → discard. This is an in-memory preview; the reviewed policy remains controlled.
+`make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL or writes warehouse data.
+
+1. Select **Red sample**. Correct `settled` to `paid` and recheck. **STOP** remains because the discount still exceeds the line total.
+2. Try `11`, recheck for **PASS**, then select **Reset**.
+3. Toggle the POS policy for `register_extension`: controlled → review, strict → block, availability → discard. This only simulates drift decisions. The reviewed policy remains controlled, and preview **PASS** does not replace the full warehouse checks.
 
 Digital Commerce's separate PostgreSQL checkout exercise retains the `customer_orders` contract for Group Finance and Merchandising & Planning. Its source contract does not include `loyalty_tier`.
 
@@ -108,12 +149,17 @@ Use [uv and Docker Compose](local-development.md#prerequisites) in a fresh shell
 
 ```bash
 make setup
+export PATH="$(uv tool dir --bin):$PATH"
 set -a; . ./.env.example; set +a
 make source-up
-# Existing disposable volumes only: make source-reset recreates the entire retail schema.
+```
+
+If an older disposable volume lacks the POS tables, `make source-reset` reloads the fixtures. **It drops and recreates the entire `retail` schema.** The two examples below use separate DuckDB files so neither inherits a red batch from the walkthrough.
+
+```bash
 DUCKDB_PATH=.artifacts/store.duckdb make demo-postgres
-uv run odcs-control drift scan retail_postgres
-make demo   # PostgreSQL → DuckDB, with live freshness checks
+uv run --extra pipeline odcs-control drift scan retail_postgres
+DUCKDB_PATH=.artifacts/checkout.duckdb make demo
 ```
 
 `make demo-postgres` opts into the local SQL source; connection errors stop the run rather than falling back. `make demo-pass` always uses the snapshot, even when the connection variable is set. For the separate checkout drift scan expect `decisions: []`: the selected tables match the [source contract](../contracts/sources/retail_postgres/contract.odcs.yaml).
@@ -121,10 +167,10 @@ make demo   # PostgreSQL → DuckDB, with live freshness checks
 ### Compare decisions
 
 ```bash
-uv run odcs-control scenarios run additive-attribute --policy controlled
-uv run odcs-control scenarios run additive-attribute --policy strict
-uv run odcs-control scenarios run additive-attribute --policy availability
-uv run odcs-control scenarios run business-key-change
+uv run --extra pipeline odcs-control scenarios run additive-attribute --policy controlled
+uv run --extra pipeline odcs-control scenarios run additive-attribute --policy strict
+uv run --extra pipeline odcs-control scenarios run additive-attribute --policy availability
+uv run --extra pipeline odcs-control scenarios run business-key-change
 ```
 
 | Checkout change | `actual_actions` | Why |

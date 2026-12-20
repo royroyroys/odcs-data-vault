@@ -10,19 +10,24 @@ Run **DuckDB and dbt 2.0** locally with four ingestion patterns: paginated HTTP,
 
 ## 1. 60-second local showcase: DuckDB + dbt 2.0, zero cloud
 
-From the repository root with Make and [uv 0.14.x](https://docs.astral.sh/uv/getting-started/installation/):
+From the repository root with Make and [uv 0.14.x](https://docs.astral.sh/uv/getting-started/installation/), start with a fresh DuckDB file. No GCP credentials, Docker or OpenTofu required.
 
 ```bash
-make setup       # One-time downloads; automatic in the devcontainer
-make demo-pass   # Append six feeds, check four agreements, build and verify commercial_margin
-make demo-pass   # Replay: landing grows; the vault and mart stay unchanged
-make demo-fail   # Expected non-zero exit: rejected receipts remain in landing
-make demo-reset  # Delete the local database before the next clean run
+make setup       # First install downloads tools; automatic in the devcontainer
+make demo-pass   # Load six feeds, check four agreements, build and verify commercial_margin
 ```
 
-No GCP credentials, Docker or OpenTofu required. The default file is `.artifacts/warehouse.duckdb`. Set `DUCKDB_PATH` to use another file. **Upgrading from an earlier showcase?** Start with a new file or reset the disposable one. Reset removes **all schemas in that file**, including any local checkout data. With the uv cache populated, `UV_OFFLINE=1 make setup` also works offline.
+The default file is `.artifacts/warehouse.duckdb`. To keep an existing warehouse, set `export DUCKDB_PATH=.artifacts/walkthrough.duckdb` **before** running the demo. With Python and the packages cached, `UV_OFFLINE=1 make setup` works offline.
 
-The green batch has 19 landing rows. Four eligible lines yield **A$300.00 net merchandise sales and A$157.50 margin**. The [consumer agreement](contracts/products/commercial_margin/contract.odcs.yaml) requires a unique order line and a landed cost. An unknown SKU stays visible with a null cost and fails verification instead of inflating margin.
+The green batch has 19 landing rows. Four eligible lines yield **A$300.00 net merchandise sales and A$157.50 gross margin**. [Query the result by channel and loyalty tier](docs/demo-guide.md#monday-reconcile-margin) before trying the failure case.
+
+| Try next | Expected result |
+| --- | --- |
+| `make demo-pass` again | Landing grows to 38 rows. Vault history and the four margin lines stay unchanged. |
+| `make demo-fail` | **Expected non-zero exit.** An invalid status and an excessive discount stop the run before dbt. The 13 new rows remain in landing. |
+| [Try an uncosted SKU](docs/demo-guide.md#thursday-a-seasonal-sku-has-no-cost) in a separate file | Landing passes and dbt builds the mart. The [consumer contract](contracts/products/commercial_margin/contract.odcs.yaml) rejects the missing cost and flags the mart as untrusted. |
+
+**After a red run**, another green load cannot hide rejected rows. Choose a fresh file or run `make demo-reset` only if the selected database is disposable. It deletes **all schemas in that file**, including any checkout data. See [failure diagnosis and recovery](docs/operations.md).
 
 Captured DuckDB output (excerpts):
 
@@ -81,7 +86,12 @@ make ui         # Interactive corrections at http://127.0.0.1:8080
 
 In **Red sample**, correct `settled` to `paid` on order `9002`. Why does the dashboard still show **STOP**? Line `901` took A$1,100 off A$110. Try `11` and recheck. Toggle the store policy to compare what happens to `register_extension`. The preview writes neither warehouse data nor policy changes.
 
-With Docker Compose, [start the disposable checkout](docs/demo-guide.md#start-the-disposable-source), run `make demo-postgres` to replace only the POS snapshot with SQL, or use `make demo` to build the separate checkout mart.
+The preview needs no PostgreSQL server. To exercise SQL ingestion, [start the disposable source](docs/demo-guide.md#start-the-disposable-source) with Docker Compose, then choose a workflow:
+
+| Command | PostgreSQL input | Output |
+| --- | --- | --- |
+| `make demo-postgres` | Store headers and lines in place of the JSON snapshot; the other three sources still use HTTP, CSV and NDJSON | `commercial_margin` |
+| `make demo` | Separate checkout customers and orders, with [schema drift scenarios](docs/demo-guide.md#compare-decisions) | `customer_orders` |
 
 ## 3. BigQuery cloud example: OpenTofu + `dbt --target bigquery`
 
@@ -107,7 +117,7 @@ Replace the agreements, source bindings and reporting logic to apply the same co
 | **Controlled additive drift** | Checkout adds `loyalty_tier` | ERP adds `batch_grade` | Scanner adds `handling_code` | Bank adds `channel_ref` |
 | **Contract gate (`demo-fail`)** | Unknown payment status or excessive discount | Invalid defect code or negative yield | Unknown scan event or missing weight | Unlisted currency or broken ledger sign |
 
-## What the showcase contract demonstrates
+## What the showcase contracts demonstrate
 
 The [registry](config/showcase.yaml) binds each business role to a transport and [reviewed agreement](contracts/). Those agreements supply OpenTofu table definitions, one-way `dlt` hints and [dbt vault mappings](dbt/models/). The [SHA256 macros](dbt/macros/dv_utils.sql) include a business key collision code so that identical IDs in different systems remain distinct. `make docs-export` renders the HTML catalogue. Analysts and AI assistants can use `context`, `semanticType`, `synonyms` and `deprecated` to distinguish an order total from recognised revenue.
 

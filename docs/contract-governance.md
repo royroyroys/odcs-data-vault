@@ -29,8 +29,8 @@ For the curated pipeline, `--policy` remains available but must match the review
 
 1. Run a drift scan or create a contract-change issue.
 2. Identify consumer and Data Vault impact.
-3. Update `contract.odcs.yaml`, any curated-contract changelog and relevant models in the same pull request.
-4. Review compatibility against the base branch:
+3. Update `contract.odcs.yaml` and its changelog. If source bindings change, update the [registry](../config/README.md) too. Run `uv run odcs-control contracts compile` and review the generated model and test changes alongside the agreement.
+4. Review compatibility against the base branch for each existing agreement. Use the ODCS `name` from the [contract index](../contracts/README.md), not the platform directory name:
 
    ```bash
    uv run odcs-control contracts changelog --contract retail_source --against origin/main
@@ -54,9 +54,9 @@ uv run odcs-control verify products --target duckdb
 uv run odcs-control contracts test --contract retail_source --server postgres --checks properties
 ```
 
-DuckDB verification needs a populated file, not cloud credentials. `verify` uses the fixture checks by default; pass `retail_postgres` for live checkout checks including freshness. `contracts test` passes the requested server and checks directly to the CLI. Use `uv run odcs-control contracts lint` without a warehouse.
+The first two commands need a populated DuckDB file, not cloud credentials. The third requires the [PostgreSQL fixture](demo-guide.md#start-the-disposable-source). `verify all` checks the four showcase agreements and then the margin product. `verify all retail_postgres` checks the PostgreSQL source, checkout landing and `customer_orders`, including live freshness checks. Use `uv run odcs-control contracts lint` without a warehouse.
 
-Append-only landing repeats a source key across batches. The landing gate selects all built-in dimensions except global uniqueness. Give each landing quality rule a dimension (`accuracy`, `completeness`, `conformity`, `coverage`, `consistency` or `timeliness`); the adapter rejects rules it would otherwise skip. Showcase SQL checks enforce uniqueness per load. Source and product primary keys retain global uniqueness.
+Append-only landing repeats a source key across batches. Use `verify raw` to reproduce the landing gate: it omits global uniqueness and runs the agreement's per-load SQL checks instead. A direct `contracts test` without those filters can reject a valid replay. Give each landing quality rule a dimension (`accuracy`, `completeness`, `conformity`, `coverage`, `consistency` or `timeliness`); the adapter rejects rules it would otherwise skip. The PostgreSQL source and consumer products retain global primary-key uniqueness.
 
 ## Versioning
 

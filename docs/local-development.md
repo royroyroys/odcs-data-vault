@@ -6,18 +6,21 @@ Use the devcontainer for the full toolchain, or install only what you need:
 
 | Task | Tools |
 | --- | --- |
-| [Local samples](../README.md#try-it-locally) | Make and uv 0.14.x. uv can fetch the Python version in `.python-version` (supported: 3.12–3.15). |
-| [Source changes](demo-guide.md) | Also Docker with Compose v2 |
-| Full development | Also OpenTofu 1.13.12 |
+| [DuckDB showcase](../README.md#try-it-locally), preview, NiceGUI and `make test` | Make and uv 0.14.x. uv can fetch the required Python versions. |
+| `make check` | Add OpenTofu 1.13.12 for infrastructure validation. No Docker or cloud credentials required. |
+| [PostgreSQL POS and checkout exercises](demo-guide.md#start-the-disposable-source) | Add Docker with Compose v2 for the disposable source, or use an equivalent local PostgreSQL fixture. |
 
 ## Full setup
 
 ```bash
 make setup  # Automatic in the devcontainer
-uv run odcs-control doctor
+export PATH="$(uv tool dir --bin):$PATH"
+uv run --extra pipeline odcs-control doctor
 ```
 
-`make setup` installs the Python 3.15 pipeline and UI extras. It installs `dbt-oss` and `datacontract-cli[duckdb,postgres]` as isolated uv tools using [these constraints](../tooling/requirements.txt). The contract CLI runs on its supported Python 3.14 interpreter. For direct CLI use, run `export PATH="$(uv tool dir --bin):$PATH"`. BigQuery clients are optional (`make setup-gcp`).
+`make setup` installs the Python 3.15 pipeline and UI extras. It installs `dbt-oss` and `datacontract-cli[duckdb,postgres]` as isolated uv tools using [these constraints](../tooling/requirements.txt). The contract CLI runs on Python 3.14. Make adds the tool directory to `PATH` automatically; the export above does the same for direct CLI calls.
+
+For local use, check that `doctor` finds `datacontract` and `dbt`. A missing PostgreSQL URL, GCP project, Docker or OpenTofu does not prevent `make demo-pass`. The first install needs downloads unless the tools, interpreters and dependencies are cached. BigQuery clients are optional (`make setup-gcp`).
 
 For the headless core alone use `uv sync --no-dev`. If symlinks are unavailable, set `UV_PROJECT_ENVIRONMENT` to a path on a filesystem that supports them.
 
@@ -26,10 +29,10 @@ For the headless core alone use `uv sync --no-dev`. If symlinks are unavailable,
 ```bash
 make test              # Unit tests and isolated DuckDB E2E
 make check             # Ruff, ty, make test, ODCS, both dbt targets and OpenTofu
-make test-integration  # Only against the disposable PostgreSQL fixture
+make docs-export       # HTML catalogue under .artifacts/contract-catalog/
 ```
 
-`make check` needs no cloud credentials. For integration tests, [start the source](demo-guide.md#start-the-disposable-source) first. **The tests and `make source-reset` drop and recreate the `retail` schema.** Scenarios are enabled only for `local` and `ci`.
+For `make test-integration`, [start the disposable source](demo-guide.md#start-the-disposable-source) first. **These PostgreSQL tests and `make source-reset` drop and recreate the `retail` schema.** They compare SQL and JSON POS data and exercise checkout drift. Scenarios are enabled only for `local` and `ci`.
 
 ## Dependency security
 

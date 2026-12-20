@@ -1,7 +1,9 @@
 import json
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from unittest.mock import patch
 
+from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.cli.main import main
 
 
@@ -60,3 +62,20 @@ def test_no_arguments_shows_help() -> None:
     exit_code, output, _ = invoke()
     assert exit_code == 0
     assert "Coordinate ODCS contracts" in output
+
+
+def test_warehouse_commands_route_by_target_without_running_cloud_clients() -> None:
+    success = CommandResult(("test",), 0, "passed")
+    for command, service, function, result in (
+        ("transform run", "run_transformation", "run_transformation", success),
+        ("transform compile", "run_transformation", "run_transformation", success),
+        ("verify products", "verify_alignment", "verify_products", success),
+        ("verify raw", "verify_alignment", "verify_raw", success),
+        ("pipeline run retail_postgres", "run_pipeline", "run_pipeline", {}),
+        ("ingest run retail_postgres", "run_ingestion", "run_ingestion", {}),
+    ):
+        with patch(f"odcs_control.application.{service}.{function}", return_value=result) as call:
+            for target, options in (("duckdb", []), ("bigquery", ["--target", "bigquery"])):
+                assert invoke(*command.split(), *options)[0] == 0
+                args, kwargs = call.call_args
+                assert kwargs.get("target", args[-1]) == target

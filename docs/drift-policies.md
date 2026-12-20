@@ -22,4 +22,4 @@ Every ODCS `primaryKey` is projected as a dlt primary-key hint and forces frozen
 
 ## Required additional checks
 
-dlt schema contracts are not a complete governance diff. Source metadata inspection is required for dropped fields and selection changes. Dataform uses explicit projections so a new raw column does not automatically enter the Data Vault or product. Neither the source scan nor dlt rewrites the reviewed ODCS document.
+dlt schema contracts are not a complete governance diff. Source metadata inspection is required for dropped fields and selection changes. dbt uses explicit projections so a new raw column does not automatically enter the Data Vault or product. Neither the source scan nor dlt rewrites the reviewed ODCS document.

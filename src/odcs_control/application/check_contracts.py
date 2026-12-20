@@ -36,7 +36,7 @@ def test_contract(contract_name: str, server: str, checks: str | None = None) ->
 
 
 def export_contracts_html(root: Path | None = None) -> list[CommandResult]:
-    """Export every registered contract to a static HTML catalog under .artifacts/."""
+    """Export every registered contract to a static HTML catalogue under .artifacts/."""
     root = root or find_repo_root()
     adapter = DataContractAdapter()
     catalog_dir = root / ".artifacts" / "contract-catalog"

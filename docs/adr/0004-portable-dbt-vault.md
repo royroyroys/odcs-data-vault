@@ -1,0 +1,23 @@
+# ADR 0004: One dbt 2.0 vault, local DuckDB first (Path A)
+
+## Status
+
+Accepted. This changes the internal test engine in [ADR 0003](0003-contracts-at-boundaries.md), not the contract boundaries.
+
+## Decision
+
+Replace BigQuery-only Dataform with the Apache-2.0 `dbt-oss` binary. Run the same project on DuckDB by default and BigQuery with `--target bigquery`. Keep OpenTofu as optional GCP provisioning. There is no second generator, Node.js toolchain or external Data Vault macro package.
+
+`make setup` installs the pinned binary through `uv tool install`. Its bundled drivers avoid resolving Python dbt adapters on Python 3.15. The separate contract CLI uses Python 3.14. The DuckDB writer requests the 1.5 storage format because Python DuckDB 2's default files cannot be read by the 1.5 driver in dbt-oss 2.0.15. Close the writer before invoking either reader.
+
+## Why
+
+Previously CI could compile transformations but needed a cloud project to prove the first load, replay, history and failure boundaries. DuckDB exercises the real loaders, contract tests, SQL and consumer verification at $0 warehouse cost. BigQuery compilation skips warehouse introspection, so CI can render cloud SQL without ADC. Compilation does not establish BigQuery permissions or runtime compatibility.
+
+## Consequences
+
+- Reviewed ODCS v3.2.0 still owns the agreement. One projection supplies dlt hints; another supplies explicit dbt columns, models, tests and optional BigQuery table definitions. Neither inferred schemas nor generated SQL rewrite ODCS.
+- The POS and checkout projections share Hub and Link mappings but have separate schemas, collision codes and payloads. A source key may repeat across loads. POS SQL tests enforce uniqueness within a load, while Hub and Link keys and product order IDs are globally unique in their respective tables.
+- The incremental models need no prior relation on first load. Satellites compare consecutive observations in dlt load order, so A → B → A preserves three versions. The trade-off is scanning retained landing history. This assumes serial loads and one observation per key per load. Processing time is not business effective time.
+- Hash inputs are length-prefixed and distinguish null from an empty string. Timestamp inputs use epoch microseconds and decimals use nine fractional places. Do not append to a legacy vault using another hash convention. Rebuild in new datasets from reviewed landing history and reconcile before switching consumers.
+- Snowflake and Databricks can reuse the project structure. Each still needs a tested profile, ingestion destination, ODCS server and dialect checks for hashing, numeric and timestamp rendering, incremental materialisation and permissions. Neither target ships here.

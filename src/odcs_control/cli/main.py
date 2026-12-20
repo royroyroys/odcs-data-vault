@@ -106,7 +106,7 @@ def _contracts(args: argparse.Namespace) -> int:
             _emit_result(args, result)
         failed = any(not result.succeeded for result in results)
         if not failed:
-            print("HTML catalog written to .artifacts/contract-catalog/")
+            print("HTML catalogue written to .artifacts/contract-catalog/")
         return 4 if failed else 0
 
     if args.action == "compile":
@@ -349,7 +349,7 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--contract")
     command = _command(group, "compile", _contracts, "Compile showcase contracts")
     command.add_argument("--check", action="store_true", help="Fail if outputs are stale")
-    _command(group, "export-html", _contracts, "Export contracts as a static HTML catalog")
+    _command(group, "export-html", _contracts, "Export contracts as a static HTML catalogue")
     for action in ("test", "changelog", "breaking"):
         command = _command(group, action, _contracts, f"Run contract {action}")
         command.add_argument("--contract", required=True)

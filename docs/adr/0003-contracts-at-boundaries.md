@@ -6,7 +6,7 @@ Accepted
 
 ## Decision
 
-Use a source and ingestion contract plus a consumer information-mart contract. Use Dataform assertions for internal Raw Vault invariants rather than creating an ODCS file for every hub, link and satellite.
+Use a source and ingestion contract plus a consumer information-mart contract. Use dbt tests for internal Raw Vault invariants rather than creating an ODCS file for every hub, link and satellite.
 
 ## Consequences
 

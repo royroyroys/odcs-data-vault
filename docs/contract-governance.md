@@ -46,11 +46,14 @@ Business-key changes always require architectural review because they can affect
 Contract tests require a configured server. Select property checks for a narrower schema review, or omit `--checks` for the full test supported by that server:
 
 ```bash
-uv run odcs-control contracts test --contract sandbox_retail --server bigquery --checks properties
-uv run odcs-control contracts test --contract sandbox_retail --server bigquery
+uv run odcs-control verify raw --target duckdb
+uv run odcs-control verify products --target duckdb
+uv run odcs-control contracts test --contract retail_source --server postgres --checks properties
 ```
 
-Property-only tests still need credentials. Use `uv run odcs-control contracts lint` for offline validation.
+DuckDB verification needs a populated file, not cloud credentials. `verify` uses the fixture checks by default; pass `retail_postgres` for live checkout checks including freshness. `contracts test` passes the requested server and checks directly to the CLI. Use `uv run odcs-control contracts lint` without a warehouse.
+
+Append-only landing repeats a source key across batches. The landing gate selects all built-in dimensions except global uniqueness. Give each landing quality rule a dimension (`accuracy`, `completeness`, `conformity`, `coverage`, `consistency` or `timeliness`); the adapter rejects rules it would otherwise skip. POS SQL checks enforce uniqueness per load. Source and product primary keys retain global uniqueness.
 
 ## Versioning
 

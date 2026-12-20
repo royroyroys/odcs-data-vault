@@ -6,11 +6,11 @@ version: 1.0.1
 status: active
 domain: retail
 description:
-  purpose: One current row per Patchwork Co. order for Finance & Merchandising.
-  usage: Compare order totals by fulfilment status. Exclude cancelled orders from sales figures.
+  purpose: Give Group Finance and Merchandising & Planning one current row per online order at Tally & Twill Group.
+  usage: Compare shipped sales with open orders. Reconcile refunds and ledger postings separately for statutory reporting.
 team:
   name: Data Platform
-  description: Publishes the customer_orders mart from Patchwork Co.'s Data Vault.
+  description: Publishes information_marts.customer_orders from the curated checkout vault for Tally & Twill Group.
 tags:
   - showcase
   - dataform
@@ -25,7 +25,17 @@ schema:
     logicalType: object
     physicalType: table
     context:
-      instructions: Group by order_id, not email. A Patchwork Co. customer can place several orders.
+      instructions: Use order_id to count orders and customer_id to count customers. The mart shows the latest details, not a snapshot at purchase.
+      verifiedStatements:
+        - question: Which online orders count towards shipped sales?
+          answer: Sum order_total once per order_id where order_status is shipped. Exclude pending, processing and cancelled orders.
+        - question: Can an analyst or AI assistant report recognised net revenue from this mart alone?
+          answer: No. Shipped sales exclude the separate refunds and ledger adjustments needed to calculate recognised net revenue.
+        - question: Can this mart establish loyalty tier at the time of sale?
+          answer: No. That requires a separate loyalty history with effective dates. updated_at is the latest order update.
+      constraints:
+        - constraint: Do not sum all Satellite versions or raw landing rows as sales.
+        - constraint: Email is restricted contact data, not a customer identifier.
     quality:
       - metric: rowCount
         mustBeGreaterThan: 0

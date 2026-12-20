@@ -6,11 +6,11 @@ version: 1.1.1
 status: active
 domain: sandbox
 description:
-  purpose: Patchwork Co. stops orders with unknown statuses or negative totals before they reach the Data Vault.
-  usage: Synthetic batches for the standalone sandbox, not the customer_orders mart.
+  purpose: A till at Tally & Twill Group just came back online. Check its receipts before Monday's sales report.
+  usage: Check synthetic POS and returns kiosk batches before updating vault history. The sandbox does not publish the customer_orders mart.
 team:
   name: Data Platform
-  description: Owns the control plane and Data Vault at Patchwork Co.
+  description: Operates the control plane and Data Vault for Tally & Twill Group. Retail Operations supplies the store JSON feeds.
 tags:
   - showcase
   - sandbox
@@ -27,13 +27,16 @@ schema:
   - name: customers
     logicalType: object
     physicalType: table
-    description: Synthetic customer records for the sandbox landing area.
+    description: Customer details as reported by store tills, including the observed loyalty tier.
     context:
-      instructions: Treat customer_id as the only stable business key; email may change over time. Rows are synthetic and safe to delete at any time.
+      instructions: Use customer_id within this feed, not email. Inspect sat_customer_details for changes rather than counting repeated landing rows.
       verifiedStatements:
-        - question: Can this table be rebuilt from sample_data at any time?
-          answer: Yes. The payloads under sample_data/ fully regenerate the landing table.
+        - question: Which field describes loyalty membership?
+          answer: Use loyalty_tier (bronze, silver or gold). legacy_segment is deprecated.
+        - question: Does created_at tell us when a tier changed?
+          answer: No. It records customer creation, not the effective date of a loyalty change.
       constraints:
+        - constraint: Do not join customers to online checkout or CRM on customer_id alone.
         - constraint: Never load real customer data into the sandbox dataset.
     customProperties:
       - property: ingestion.writeDisposition
@@ -94,7 +97,7 @@ schema:
         logicalType: string
         required: false
         deprecated: true
-        description: Retained for the deprecation showcase; do not map new consumers to this field.
+        description: Retained for older till software. Do not use for new reporting.
       - name: created_at
         logicalType: timestamp
         required: true
@@ -103,14 +106,16 @@ schema:
   - name: orders
     logicalType: object
     physicalType: table
-    description: Synthetic order headers for the sandbox landing area.
+    description: Store order headers. An offline till may resend an earlier receipt.
     context:
-      instructions: Patchwork Co. records sales in major currency units including cents. A refund is not a negative sale.
+      instructions: Tally & Twill Group records order_total in major currency units including cents. Route refunds separately rather than changing their sign.
       verifiedStatements:
         - question: Which order statuses are allowed?
-          answer: Only the enumerated pending, processing, shipped and cancelled values.
+          answer: Only pending, processing, shipped and cancelled.
+        - question: Does the revenue synonym make order_total recognised net revenue?
+          answer: No. Landing may include retries and rejected receipts. Use a curated mart and reconcile returns against the ledger.
       constraints:
-        - constraint: A negative order_total is a contract breach and must halt the pipeline.
+        - constraint: Reject negative order_total values before Dataform updates the vault. Zero is valid.
     customProperties:
       - property: ingestion.writeDisposition
         value: append

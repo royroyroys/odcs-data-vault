@@ -2,7 +2,7 @@
 
 ## From checkout to a report
 
-Patchwork Co. has two contracts in its curated pipeline. Digital Commerce agrees on what leaves checkout. Data Platform agrees on what Finance & Merchandising get in `customer_orders`.
+Two contracts protect the curated pipeline. Digital Commerce agrees on what leaves checkout. Data Platform agrees on what Group Finance and Merchandising & Planning receive in `customer_orders`.
 
 ```mermaid
 flowchart TD

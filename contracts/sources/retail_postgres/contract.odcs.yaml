@@ -6,11 +6,11 @@ version: 1.1.1
 status: active
 domain: retail
 description:
-  purpose: Customer and order data from Patchwork Co.'s online and in-store checkouts.
-  usage: Approved for raw BigQuery ingestion and staging, not direct reporting.
+  purpose: Keep Tally & Twill Group's online orders flowing when checkout changes before a seasonal sale.
+  usage: Govern the PostgreSQL source and its append-only retail_raw copy. Store POS receipts follow a separate contract.
 team:
   name: Digital Commerce
-  description: Owns the PostgreSQL checkout source at Patchwork Co.
+  description: Owns web and app checkout at Tally & Twill Group. Data Platform reviews changes that affect the shared warehouse.
 tags:
   - showcase
   - postgres
@@ -30,9 +30,14 @@ schema:
   - name: customers
     logicalType: object
     physicalType: table
-    description: Customer records approved for ingestion.
+    description: Online customer identities and current contact details.
     context:
-      instructions: Match Patchwork Co. customers by customer_id across channels, even when their email changes.
+      instructions: Match checkout records by customer_id even when email changes. Store tills and the CRM may reuse the same number.
+      verifiedStatements:
+        - question: Can a seasonal release add loyalty_tier to the customer_orders report?
+          answer: Not by changing checkout alone. The controlled policy allows a new landing column for review, but staging selects only approved fields.
+      constraints:
+        - constraint: Changes to customer_id require architectural review because existing order links depend on it.
     customProperties:
       - property: ingestion.writeDisposition
         value: append
@@ -65,7 +70,14 @@ schema:
   - name: orders
     logicalType: object
     physicalType: table
-    description: Order headers approved for ingestion.
+    description: Online order totals and fulfilment status at the latest checkout update.
+    context:
+      instructions: Link orders to customers by customer_id. Use information_marts.customer_orders for current reporting, not repeated raw loads.
+      verifiedStatements:
+        - question: Is every new fulfilment status compatible if it is a string?
+          answer: No. Only pending, processing, shipped and cancelled are agreed. Review new codes before release.
+      constraints:
+        - constraint: Do not interpret a cancelled order with a positive order_total as a completed sale.
     customProperties:
       - property: ingestion.writeDisposition
         value: append

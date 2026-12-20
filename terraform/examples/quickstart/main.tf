@@ -24,7 +24,7 @@ module "landing" {
 }
 
 resource "google_bigquery_dataset" "transform" {
-  for_each = var.landing_dataset == "" ? toset([]) : toset(["staging", "raw_vault"])
+  for_each = var.landing_dataset == "" ? toset([]) : toset(["staging", "raw_vault", "information_marts"])
 
   project    = var.project_id
   dataset_id = "${var.landing_dataset}_${each.value}"

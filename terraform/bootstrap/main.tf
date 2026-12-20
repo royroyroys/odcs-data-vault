@@ -1,7 +1,6 @@
 locals {
   deploy_roles = toset([
     "roles/bigquery.admin",
-    "roles/dataform.admin",
     "roles/iam.serviceAccountAdmin",
     "roles/iam.serviceAccountUser",
     "roles/resourcemanager.projectIamAdmin",

@@ -1,5 +1,5 @@
 locals {
-  datasets = toset(["retail_raw", "raw_vault", "information_marts"])
+  datasets = toset(["retail_raw", "staging", "raw_vault", "information_marts"])
 }
 
 resource "google_bigquery_dataset" "datasets" {
@@ -22,15 +22,5 @@ resource "google_storage_bucket" "artifacts" {
 
   versioning {
     enabled = true
-  }
-}
-
-resource "google_dataform_repository" "showcase" {
-  project = var.project_id
-  region  = var.region
-  name    = "odcs-data-vault-${var.name_suffix}"
-
-  lifecycle {
-    prevent_destroy = false
   }
 }

@@ -10,7 +10,7 @@ Dependabot is active. GitHub Actions workflows are not yet active in the reposit
 
 The supplied workflow installs the pinned Python, dbt-oss and OpenTofu tools, then runs:
 
-- `make check`: Ruff lint and format, ty, unit tests and the [real DuckDB E2E test](../tests/integration/test_duckdb.py). It checks a green build, unchanged replay, one changed customer, and a red contract failure with unchanged vault and mart contents. A missing executable or setup failure fails CI.
+- `make check`: Ruff lint and format, ty, unit tests and the [real DuckDB E2E test](../tests/integration/test_duckdb.py). It checks a green build, unchanged replay, one changed loyalty tier, strict schema rejection, invalid ERP and CRM exports, a red landing failure with unchanged vault and mart contents, and quarantine on an unknown SKU. A missing executable or setup failure fails CI.
 - ODCS lint, compiled-artefact freshness and pull-request compatibility checks.
 - PostgreSQL integration scenarios, the checkout-to-DuckDB pipeline, post-revert checks and source contract tests using a temporary service container.
 - Credential-free dbt parse and compile for DuckDB and BigQuery, including both feed projections.

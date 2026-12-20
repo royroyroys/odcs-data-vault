@@ -2,7 +2,7 @@
 
 ## Current contracts
 
-The [contract index](../contracts/) identifies the owners of the checkout, reporting mart and independent POS sandbox.
+The [contract index](../contracts/) identifies the owners of the simulated commerce, ERP and CRM sources, the separate checkout exercise and both reporting marts.
 
 ## ODCS is the contract source of truth
 
@@ -14,7 +14,9 @@ Ingestion intent lives in standard ODCS `customProperties`, not pipeline code or
 | Schema object | `ingestion.driftPolicy` | Required for dlt projection and must name a file under `config/policies/`. |
 | Schema object | `ingestion.cursorColumn` | Optional incremental cursor; must reference a declared property. |
 | Property | `ingestion.driftOverride` | `freeze` pins the property's projected type. Business keys always retain frozen type behaviour. |
-| Schema object | `dv.hub`, `dv.satellite`, `dv.link`, `dv.recordSource` | Namespaced Data Vault compilation mappings. Hub, satellite and record source are required for showcase compilation; link is optional. |
+| Schema object | `dv.hub`, `dv.satellite`, `dv.link`, `dv.recordSource` | Namespaced Data Vault compilation mappings. Hub, satellite and record source are required for showcase compilation; link is optional. `dv.recordSource` also supplies the business key collision code. |
+| Schema object | `dv.hubKey` | Optional Hub key when the observation grain differs from the Hub, e.g. SKU for a SKU/centre cost. The primary key still defines Satellite history. |
+| Schema object | `dv.relatedHub`, `dv.relatedKey` | A second Hub and local key column for `dv.link`. With a separate Hub key the Link also includes the source observation ID. |
 
 `contracts lint` runs both datacontract-cli's ODCS schema validation and strict Pydantic semantic validation. Unknown or misspelt keys in `ingestion.*` and `dv.*`, invalid values and missing Data Vault mappings fail with file, object and property context. Other extension namespaces remain valid ODCS and are not rejected.
 
@@ -53,7 +55,7 @@ uv run odcs-control contracts test --contract retail_source --server postgres --
 
 DuckDB verification needs a populated file, not cloud credentials. `verify` uses the fixture checks by default; pass `retail_postgres` for live checkout checks including freshness. `contracts test` passes the requested server and checks directly to the CLI. Use `uv run odcs-control contracts lint` without a warehouse.
 
-Append-only landing repeats a source key across batches. The landing gate selects all built-in dimensions except global uniqueness. Give each landing quality rule a dimension (`accuracy`, `completeness`, `conformity`, `coverage`, `consistency` or `timeliness`); the adapter rejects rules it would otherwise skip. POS SQL checks enforce uniqueness per load. Source and product primary keys retain global uniqueness.
+Append-only landing repeats a source key across batches. The landing gate selects all built-in dimensions except global uniqueness. Give each landing quality rule a dimension (`accuracy`, `completeness`, `conformity`, `coverage`, `consistency` or `timeliness`); the adapter rejects rules it would otherwise skip. Showcase SQL checks enforce uniqueness per load. Source and product primary keys retain global uniqueness.
 
 ## Versioning
 

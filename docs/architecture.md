@@ -19,16 +19,18 @@ A new `loyalty_tier` can land without appearing in a report. [Staging](../dbt/mo
 
 The [pipeline](../src/odcs_control/application/run_pipeline.py) records evidence under `.artifacts/runs`. The final check runs **after** the mart is built; a failure does not roll it back. To test the PostgreSQL data itself, run `uv run odcs-control verify source` separately.
 
-## How one sandbox contract builds a vault
+## How multiple contracts build a vault
 
-The [showcase](../contracts/showcase/sandbox_retail/contract.odcs.yaml) uses JSON instead of PostgreSQL. Run `uv run odcs-control contracts compile` to generate dbt SQL, YAML tests, sources and optional infrastructure inputs. For `orders`:
+The [showcase](../contracts/showcase/) uses four synthetic JSON exports instead of PostgreSQL. Run `uv run odcs-control contracts compile` to generate dbt SQL, YAML tests, sources and optional infrastructure inputs. For `shopify_orders`:
 
 | ODCS says | Warehouse effect |
 | --- | --- |
-| `order_total` is a required number | OpenTofu creates a `NUMERIC` column from `terraform/examples/quickstart/generated_contracts.auto.tfvars.json`. |
-| `order_id` is the primary key | [Staging](../dbt/models/staging/stg_orders.sql) identifies the business key for `hub_order`. |
+| `gross_order_total_aud` is a required number | OpenTofu creates a `NUMERIC` column from `terraform/examples/quickstart/generated_contracts.auto.tfvars.json`. |
+| `order_id` is the primary key | [Staging](../dbt/models/staging/stg_shopify_orders.sql) identifies the business key for `hub_order`. |
 | `dv.satellite` and `dv.link` name targets | [Generated models](../dbt/models/raw_vault/) track order details and associate orders with customers. |
 
-Generated models and tests are versioned alongside the [hand-written mart](../dbt/models/marts/customer_orders.sql); tfvars are local. For BigQuery, OpenTofu creates the landing tables, then ignores schema changes so it does not undo dlt's physical column evolution. Neither tool edits the agreement. Both targets test landing before running the generated models. See [ADR 0004](adr/0004-portable-dbt-vault.md) for replay and warehouse semantics.
+`hub_customer` and `hub_product` union distinct source-scoped identities. `lnk_order_customer` binds order and customer; `lnk_order_product` includes the line ID so two lines of one SKU remain distinct. Line history is partitioned by line ID and cost history by SKU and centre. The [commercial mart](../dbt/models/marts/commercial_margin.sql) resolves the latest versions and crosses source boundaries only on explicit commerce references and canonical SKU plus centre.
+
+Generated models and tests are versioned alongside the [hand-written marts](../dbt/models/marts/); tfvars are local. For BigQuery, OpenTofu creates the landing tables, then ignores schema changes so it does not undo dlt's physical column evolution. Neither tool edits the agreement. Both targets test landing before running the generated models. See [ADR 0004](adr/0004-portable-dbt-vault.md) for replay and warehouse semantics.
 
 The CLI and NiceGUI share the same [application services](../src/odcs_control/application/). The same control plane can protect a batch ID in manufacturing, a shipment ID in logistics or an account ID in financial services. Each domain supplies its own contracts, sample rows and reporting logic.

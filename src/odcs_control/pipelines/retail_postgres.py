@@ -49,6 +49,9 @@ def run(pipeline_settings: PipelineSettings, policy: PolicySettings, target: str
     source = sql_database(
         credentials=source_connection_url(pipeline_settings),
         schema=pipeline_settings.source.source_schema,
+        # Reflect names/keys, not vendor precision hints that conflict with
+        # frozen, ODCS-projected types (e.g. PostgreSQL NUMERIC(12,2)).
+        reflection_level="minimal",
     ).with_resources(*pipeline_settings.source.tables)
     for config in resources:
         apply_resource_config(source.resources[config.name], config)

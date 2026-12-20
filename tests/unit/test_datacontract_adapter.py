@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 from odcs_control.adapters.datacontract_adapter import DataContractAdapter
 from odcs_control.settings import ContractLocation
@@ -61,3 +64,14 @@ def test_export_html_creates_catalog_directory(tmp_path: Path) -> None:
         "--output",
         str(output),
     )
+
+
+def test_landing_gate_rejects_rules_filtered_out_by_dimension(tmp_path: Path) -> None:
+    shutil.copytree("config", tmp_path / "config")
+    path = tmp_path / "contracts/showcase/sandbox_retail/contract.odcs.yaml"
+    path.parent.mkdir(parents=True)
+    source = Path("contracts/showcase/sandbox_retail/contract.odcs.yaml")
+    path.write_text(source.read_text().replace("        dimension: accuracy\n", ""))
+    contract = ContractLocation(name="sandbox_retail", path=path)
+    with pytest.raises(ValueError, match="landing quality rules require a dimension"):
+        DataContractAdapter().test(contract, "duckdb", landing=True)

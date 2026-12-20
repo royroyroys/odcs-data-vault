@@ -7,7 +7,30 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from odcs_control.domain.ingestion import parse_odcs_contract
 from odcs_control.settings import ContractLocation, duckdb_path, find_repo_root, resolve_project
+
+LANDING_DIMENSIONS = (
+    "accuracy",
+    "completeness",
+    "conformity",
+    "coverage",
+    "consistency",
+    "timeliness",
+)
+
+
+def _check_landing_rules(contract: ContractLocation) -> None:
+    """Never silently filter out an authored rule when selecting landing checks."""
+    document = parse_odcs_contract(contract.path).document
+    for table in document.schema_ or []:
+        for item in (table, *(table.properties or [])):
+            for rule in item.quality or []:
+                if rule.dimension not in LANDING_DIMENSIONS:
+                    raise ValueError(
+                        f"{contract.name}.{item.name}: landing quality rules require a "
+                        f"dimension in {', '.join(LANDING_DIMENSIONS)}"
+                    )
 
 
 @dataclass(frozen=True)
@@ -43,13 +66,11 @@ class DataContractAdapter:
         if landing:
             # Business keys repeat between loads. Keep quality rules and type/value
             # checks; global primary-key uniqueness belongs at source and product.
-            arguments += [
-                "--dimension",
-                "accuracy,completeness,conformity,coverage,consistency,timeliness",
-            ]
+            _check_landing_rules(contract)
+            arguments += ["--dimension", ",".join(LANDING_DIMENSIONS)]
         env = os.environ.copy()
         if server == "duckdb":
-            env["DUCKDB_PATH"] = str(duckdb_path(find_repo_root()))
+            env["DUCKDB_PATH"] = str(duckdb_path(find_repo_root(contract.path)))
         elif server == "bigquery" and "GCP_PROJECT_ID" in env:
             env["GCP_PROJECT"] = resolve_project()
         if mart_dataset:

@@ -2,7 +2,7 @@
 
 ## Current contracts
 
-See the [contract index](../contracts/) for Patchwork Co.'s source and product boundaries and the independent sandbox.
+The [contract index](../contracts/) identifies the owners of the checkout, reporting mart and independent POS sandbox.
 
 ## ODCS is the contract source of truth
 

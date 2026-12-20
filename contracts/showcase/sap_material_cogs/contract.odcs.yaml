@@ -1,0 +1,99 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: 2ef5e987-90ab-43e1-a52b-9ea60f89c195
+name: sap_material_cogs
+version: 1.0.0
+status: active
+domain: supply_chain
+description:
+  purpose: Supply authoritative landed unit costs for merchandise margin from SAP S/4HANA.
+  usage: Simulated material and distribution centre snapshot, not a live inventory ledger.
+team:
+  name: ERP, Supply Chain & Finance
+servers:
+  - server: duckdb
+    type: duckdb
+    database: ${DUCKDB_PATH:-.artifacts/warehouse.duckdb}
+    schema: ${DATASET_PREFIX:-odcs_demo}
+  - server: bigquery
+    type: bigquery
+    project: ${GCP_PROJECT}
+    dataset: ${DATASET_PREFIX:-odcs_demo}
+    location: ${GCP_LOCATION:-US}
+schema:
+  - name: sap_material_cogs
+    logicalType: object
+    physicalType: table
+    description: MARA material joined to MARD-style centre detail, one row per SKU and centre per extract.
+    customProperties:
+      - {property: ingestion.writeDisposition, value: append}
+      - {property: ingestion.driftPolicy, value: strict}
+      - {property: dv.hub, value: hub_product}
+      - {property: dv.hubKey, value: sku}
+      - {property: dv.satellite, value: sat_sap_material_cogs}
+      - {property: dv.recordSource, value: SAP}
+    quality:
+      - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
+      - type: sql
+        dimension: completeness
+        description: Detect partial extracts even if both centres existed in previous loads.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id FROM ${DATASET_PREFIX:-odcs_demo}.sap_material_cogs
+            GROUP BY _dlt_load_id
+            HAVING COUNT(DISTINCT CASE WHEN dc_code IN ('DC_MEL', 'DC_SYD') THEN dc_code END) < 2
+          ) AS incomplete
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: One authoritative cost per material and centre in each snapshot.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, sku, dc_code FROM ${DATASET_PREFIX:-odcs_demo}.sap_material_cogs
+            GROUP BY _dlt_load_id, sku, dc_code HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: MATNR must be the zero-padded representation of the canonical numeric SKU.
+        query: >-
+          SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.sap_material_cogs
+          WHERE matnr <> LPAD(sku, 18, '0')
+        mustBe: 0
+    properties:
+      - name: matnr
+        logicalType: string
+        required: true
+        logicalTypeOptions: {pattern: '^[0-9]{18}$'}
+      - name: sku
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        logicalTypeOptions: {pattern: '^[1-9][0-9]{0,17}$'}
+      - name: dc_code
+        logicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+      - name: landed_unit_cogs_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {exclusiveMinimum: 0}
+      - name: snapshot_timestamp
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions: {timezone: true}
+slaProperties:
+  - id: snapshot_freshness
+    property: freshness
+    value: 24
+    unit: h
+    element: sap_material_cogs.snapshot_timestamp
+    driver: analytics
+  - id: snapshot_latency
+    property: latency
+    value: 2
+    unit: h
+    element: sap_material_cogs.snapshot_timestamp
+    driver: analytics

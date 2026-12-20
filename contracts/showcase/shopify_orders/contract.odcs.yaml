@@ -1,0 +1,146 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: b91c5be0-b17e-4c2f-8a6c-db9f5fd67cab
+name: shopify_orders
+version: 1.0.0
+status: active
+domain: commerce
+description:
+  purpose: Reconcile Shopify Plus and POS receipts before updating order history.
+  usage: Synthetic exports only. Extensions may land for review, but are not financial measures.
+team:
+  name: Digital Commerce & Store Ops
+servers:
+  - server: duckdb
+    type: duckdb
+    database: ${DUCKDB_PATH:-.artifacts/warehouse.duckdb}
+    schema: ${DATASET_PREFIX:-odcs_demo}
+  - server: bigquery
+    type: bigquery
+    project: ${GCP_PROJECT}
+    dataset: ${DATASET_PREFIX:-odcs_demo}
+    location: ${GCP_LOCATION:-US}
+schema:
+  - name: shopify_orders
+    logicalType: object
+    physicalType: table
+    description: Current order headers per export, including unpaid and cancelled orders.
+    customProperties:
+      - {property: ingestion.writeDisposition, value: append}
+      - {property: ingestion.driftPolicy, value: controlled}
+      - {property: dv.hub, value: hub_order}
+      - {property: dv.relatedHub, value: hub_customer}
+      - {property: dv.relatedKey, value: customer_id}
+      - {property: dv.link, value: lnk_order_customer}
+      - {property: dv.satellite, value: sat_shopify_orders}
+      - {property: dv.recordSource, value: SHOP}
+    quality:
+      - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
+      - type: sql
+        dimension: consistency
+        description: Require one header per order in each export.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, order_id FROM ${DATASET_PREFIX:-odcs_demo}.shopify_orders
+            GROUP BY _dlt_load_id, order_id HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
+    properties:
+      - name: order_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+        customProperties:
+          - {property: ingestion.driftOverride, value: freeze}
+      - {name: customer_id, logicalType: integer, required: true}
+      - name: channel
+        logicalType: string
+        required: true
+        enum: [{value: online}, {value: pos}]
+      - name: financial_status
+        logicalType: string
+        required: true
+        enum: [{value: paid}, {value: partially_refunded}, {value: refunded}, {value: pending}]
+      - {name: is_cancelled, logicalType: boolean, required: true}
+      - name: gross_order_total_aud
+        logicalType: number
+        required: true
+        description: Customer-facing total including GST, shipping and gift cards. Not net revenue.
+        logicalTypeOptions: {minimum: 0}
+      - name: shipping_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions: {timezone: true}
+  - name: shopify_order_lines
+    logicalType: object
+    physicalType: table
+    description: One receipt line per export. Monetary values are AUD, never cents.
+    customProperties:
+      - {property: ingestion.writeDisposition, value: append}
+      - {property: ingestion.driftPolicy, value: controlled}
+      - {property: dv.hub, value: hub_product}
+      - {property: dv.hubKey, value: sku}
+      - {property: dv.relatedHub, value: hub_order}
+      - {property: dv.relatedKey, value: order_id}
+      - {property: dv.link, value: lnk_order_product}
+      - {property: dv.satellite, value: sat_shopify_order_lines}
+      - {property: dv.recordSource, value: SHOP}
+    quality:
+      - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
+      - type: sql
+        dimension: accuracy
+        description: Reject agency extensions sending discounts in cents rather than dollars.
+        query: >-
+          SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.shopify_order_lines
+          WHERE discount_amount_aud > gross_line_total_aud
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Require one version per line in each export.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, order_line_id FROM ${DATASET_PREFIX:-odcs_demo}.shopify_order_lines
+            GROUP BY _dlt_load_id, order_line_id HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Each line must have a header in the same export and a non-blank SKU.
+        query: >-
+          SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.shopify_order_lines AS l
+          LEFT JOIN ${DATASET_PREFIX:-odcs_demo}.shopify_orders AS h
+            ON h.order_id = l.order_id AND h._dlt_load_id = l._dlt_load_id
+          WHERE h.order_id IS NULL OR TRIM(l.sku) = ''
+        mustBe: 0
+    properties:
+      - {name: order_line_id, logicalType: integer, required: true, primaryKey: true}
+      - {name: order_id, logicalType: integer, required: true}
+      - {name: sku, logicalType: string, required: true}
+      - {name: dc_code, logicalType: string, required: true}
+      - name: net_quantity
+        description: Units retained after returns.
+        logicalType: integer
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: gross_line_total_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: discount_amount_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: refund_amount_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: net_merchandise_sales_ex_gst
+        description: Exported merchandise amount after refunds and discounts, excluding GST and shipping.
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - {name: is_gift_card, logicalType: boolean, required: true}

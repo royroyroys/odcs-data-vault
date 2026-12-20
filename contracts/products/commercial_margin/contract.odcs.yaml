@@ -1,0 +1,73 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: 69ae3b7e-509b-4dee-94c7-50b8b7418bbd
+name: commercial_margin
+version: 1.0.0
+status: active
+domain: commercial
+description:
+  purpose: Compare AUD merchandise margin across channels and current loyalty cohorts at Tally & Twill Group.
+  usage: Use only after the consumer gate passes. Reconcile to the general ledger before statutory reporting.
+team:
+  name: Commercial Analytics
+servers:
+  - server: duckdb
+    type: duckdb
+    database: ${DUCKDB_PATH:-.artifacts/warehouse.duckdb}
+    schema: ${DATASET_PREFIX:-odcs_demo}_information_marts
+  - server: bigquery
+    type: bigquery
+    project: ${GCP_PROJECT}
+    dataset: ${DATASET_PREFIX:-odcs_demo}_information_marts
+    location: ${GCP_LOCATION:-US}
+schema:
+  - name: commercial_margin
+    logicalType: object
+    physicalType: table
+    context:
+      instructions: Aggregate eligible order lines by channel and loyalty_tier. Sum net_margin_aud, not percentages.
+      verifiedStatements:
+        - question: Which field represents GAAP Net Revenue in this simulation?
+          answer: Sum net_merchandise_sales_ex_gst after discounts and refunds. Exclude GST, shipping, gift cards and cancelled orders. Never sum Shopify gross_order_total_aud.
+        - question: How is merchandise margin calculated?
+          answer: Subtract net_quantity times landed_unit_cogs_aud for the matching SKU and centre from net merchandise sales. Costs and loyalty tiers are current, not historical at sale.
+      constraints:
+        - constraint: Missing costs quarantine the whole product. Do not substitute zero or omit unmatched lines.
+        - constraint: Merchandise margin excludes overheads and is not company net profit.
+    quality:
+      - {metric: rowCount, mustBeGreaterThan: 0}
+    properties:
+      - name: order_line_id
+        logicalType: integer
+        primaryKey: true
+        required: true
+        quality:
+          - {metric: duplicateValues, mustBe: 0}
+      - {name: order_id, logicalType: integer, required: true}
+      - {name: customer_id, logicalType: integer, required: true}
+      - {name: sku, logicalType: string, required: true}
+      - {name: dc_code, logicalType: string, required: true}
+      - {name: net_quantity, logicalType: integer, required: true}
+      - {name: channel, logicalType: string, required: true, semanticType: dimension}
+      - name: loyalty_tier
+        logicalType: string
+        required: true
+        semanticType: dimension
+        synonyms: [{synonym: customer_cohort}]
+      - name: net_merchandise_sales_ex_gst
+        logicalType: number
+        required: true
+        semanticType: measure
+        deprecated: false
+        synonyms: [{synonym: GAAP Net Revenue}, {synonym: net_sales_aud}]
+      - name: landed_unit_cogs_aud
+        logicalType: number
+        required: true
+        semanticType: measure
+        quality:
+          - {metric: nullValues, mustBe: 0}
+      - name: net_margin_aud
+        logicalType: number
+        required: true
+        semanticType: measure
+        synonyms: [{synonym: merchandise_margin_aud}]

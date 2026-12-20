@@ -1,0 +1,18 @@
+[
+  {
+    "sf_contact_id": "1001",
+    "shopify_customer_ref": 1002,
+    "email_sha256": "eb796088a198e26d24453d58d89c73552aa59f23e20578b744df219ebd84473d",
+    "loyalty_tier": "Silver",
+    "marketing_opt_in": false,
+    "campaign_scratch": "seasonal"
+  },
+  {
+    "sf_contact_id": "0035g00000Xx123AAB",
+    "shopify_customer_ref": 1001,
+    "email_sha256": "cf5dfdfbb0f927e980861cd368db4f04f3d0ce735579686cc06720153bb0a386",
+    "loyalty_tier": "Gold",
+    "marketing_opt_in": true,
+    "campaign_scratch": "seasonal"
+  }
+]

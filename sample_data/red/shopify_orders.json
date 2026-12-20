@@ -1,0 +1,24 @@
+[
+  {
+    "order_id": 9001,
+    "customer_id": 1001,
+    "channel": "online",
+    "financial_status": "paid",
+    "is_cancelled": false,
+    "gross_order_total_aud": 99.0,
+    "shipping_aud": 0.0,
+    "updated_at": "2026-06-02T01:15:00Z",
+    "agency_checkout_extension": "express"
+  },
+  {
+    "order_id": 9002,
+    "customer_id": 1002,
+    "channel": "pos",
+    "financial_status": "settled",
+    "is_cancelled": false,
+    "gross_order_total_aud": 55.0,
+    "shipping_aud": 0.0,
+    "updated_at": "2026-06-02T02:15:00Z",
+    "agency_checkout_extension": "register"
+  }
+]

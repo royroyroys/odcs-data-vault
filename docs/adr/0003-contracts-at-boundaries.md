@@ -6,8 +6,8 @@ Accepted
 
 ## Decision
 
-Use a source and ingestion contract plus a consumer information-mart contract. Use dbt tests for internal Raw Vault invariants rather than creating an ODCS file for every hub, link and satellite.
+Use a source and ingestion contract, plus a consumer information-mart contract. Use dbt tests for internal Raw Vault invariants. An ODCS file for every hub, link, and satellite is added later, if those objects become products that other teams consume.
 
 ## Consequences
 
-The showcase emphasises producer and consumer guarantees without creating unnecessary governance overhead. Internal contracts can be added when Raw Vault objects become independently consumed products.
+The showcase emphasises producer and consumer guarantees and keeps governance overhead small. Internal contracts can be added when Raw Vault objects become independently consumed products.

@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -56,6 +56,54 @@ class DbtSettings(SettingsModel):
     project_dir: Path
     product_contract: Path
     product_server: str
+
+
+class RestApi(SettingsModel):
+    pattern: Literal["rest_api"]
+    api_prefix: str = Field(pattern=r"^(/[A-Za-z0-9_-]+)+$")
+    page_size: int = Field(gt=0)
+
+
+class PostgresSql(SettingsModel):
+    pattern: Literal["postgres_sql"]
+    connection_url_env: str
+    source_schema: str = Field(alias="schema")
+    fallback: Literal["json"]
+
+
+class CsvBatch(SettingsModel):
+    pattern: Literal["csv_batch"]
+    delimiter: str = Field(min_length=1, max_length=1)
+
+
+class NdjsonExport(SettingsModel):
+    pattern: Literal["ndjson_export"]
+    encoding: Literal["utf-8"]
+
+
+type LandingTable = Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
+
+
+class SourceBinding(SettingsModel):
+    platform: str
+    owner: str
+    contract: Path
+    collision_code: str = Field(pattern=r"^[A-Z][A-Z0-9_]*$")
+    drift_policy: str
+    transport: RestApi | PostgresSql | CsvBatch | NdjsonExport = Field(discriminator="pattern")
+    feeds: dict[Literal["orders", "order_lines", "costs", "contacts"], LandingTable]
+    customer_reference: str | None = None
+
+
+class ConsumerBinding(DbtSettings):
+    role: str
+    platform: str
+    owner: str
+
+
+class ShowcaseSettings(SettingsModel):
+    sources: dict[str, SourceBinding] = Field(min_length=1)
+    consumer: ConsumerBinding
 
 
 class PipelineSettings(SettingsModel):
@@ -188,6 +236,31 @@ def pipeline_contracts(pipeline: PipelineSettings) -> tuple[ContractLocation, Co
     )
 
 
+def showcase_settings(root: Path | None = None) -> ShowcaseSettings:
+    root = root or find_repo_root()
+    path = root / "config/showcase.yaml"
+    registry = _parse(ShowcaseSettings, _read_yaml(path), path)
+    codes = set()
+    sources = {}
+    for role, source in registry.sources.items():
+        if source.collision_code in codes:
+            raise ConfigurationError(f"{role}: duplicate collision code {source.collision_code}")
+        codes.add(source.collision_code)
+        if set(source.feeds) not in ({"orders", "order_lines"}, {"costs"}, {"contacts"}):
+            raise ConfigurationError(f"{role}: incomplete or incompatible feed mapping")
+        if len(set(source.feeds.values())) != len(source.feeds):
+            raise ConfigurationError(f"{role}: duplicate landing table")
+        sources[role] = source.model_copy(update={"contract": root / source.contract})
+    dbt = registry.consumer
+    consumer = dbt.model_copy(
+        update={
+            "project_dir": root / dbt.project_dir,
+            "product_contract": root / dbt.product_contract,
+        }
+    )
+    return ShowcaseSettings(sources=sources, consumer=consumer)
+
+
 def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
     root = root or find_repo_root()
     locations: dict[str, ContractLocation] = {}
@@ -195,9 +268,13 @@ def contract_locations(root: Path | None = None) -> dict[str, ContractLocation]:
         source, product = pipeline_contracts(load_pipeline(pipeline_name, root))
         locations[source.name] = source
         locations[product.name] = product
-    for path in sorted((root / "contracts" / "showcase").glob("*/contract.odcs.yaml")):
+    registry = showcase_settings(root)
+    sources = [source.contract for source in registry.sources.values()]
+    for path in [*sources, registry.consumer.product_contract]:
         document = _read_yaml(path)
         name = str(document.get("name") or path.parent.name)
+        if name in locations:
+            raise ConfigurationError(f"Duplicate contract name: {name}")
         locations[name] = ContractLocation(
             name=name, path=path, servers={"duckdb": "duckdb", "bigquery": "bigquery"}
         )

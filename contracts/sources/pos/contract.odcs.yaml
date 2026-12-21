@@ -1,0 +1,170 @@
+kind: DataContract
+apiVersion: v3.2.0
+id: 6511d2b7-3352-43bd-828f-9d4755385218
+name: pos_orders
+version: 1.0.0
+status: active
+domain: commerce
+description:
+  purpose: Reconcile in-store checkout receipts from the operational database before updating order history.
+  usage: Use the disposable PostgreSQL source or its equivalent local JSON snapshot.
+team:
+  name: Retail Operations
+servers:
+  - server: duckdb
+    type: duckdb
+    database: ${DUCKDB_PATH:-.artifacts/warehouse.duckdb}
+    schema: ${DATASET_PREFIX:-odcs_demo}
+  - server: bigquery
+    type: bigquery
+    project: ${GCP_PROJECT}
+    dataset: ${DATASET_PREFIX:-odcs_demo}
+    location: ${GCP_LOCATION:-US}
+schema:
+  - name: pos_orders
+    logicalType: object
+    physicalType: table
+    description: Current order headers per export, including unpaid and cancelled orders.
+    customProperties:
+      - {property: ingestion.writeDisposition, value: append}
+      - {property: ingestion.driftPolicy, value: controlled}
+      - {property: dv.hub, value: hub_order}
+      - {property: dv.relatedHub, value: hub_customer}
+      - {property: dv.relatedKey, value: customer_id}
+      - {property: dv.link, value: lnk_order_customer}
+      - {property: dv.satellite, value: sat_order_pos}
+      - {property: dv.descriptorSatellite, value: sat_customer_pos}
+      - {property: dv.descriptorColumn, value: customer_segment}
+      - {property: dv.recordSource, value: POS}
+    quality:
+      - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
+      - type: sql
+        dimension: consistency
+        description: Require one header per order in each export.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, order_id FROM ${DATASET_PREFIX:-odcs_demo}.pos_orders
+            GROUP BY _dlt_load_id, order_id HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Repeated orders must agree on the customer segment in each snapshot.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, customer_id FROM ${DATASET_PREFIX:-odcs_demo}.pos_orders
+            GROUP BY _dlt_load_id, customer_id HAVING COUNT(DISTINCT customer_segment) > 1
+          ) AS conflicts
+        mustBe: 0
+    properties:
+      - name: order_id
+        logicalType: integer
+        required: true
+        primaryKey: true
+        customProperties:
+          - {property: ingestion.driftOverride, value: freeze}
+      - {name: customer_id, logicalType: integer, required: true}
+      - {name: customer_segment, logicalType: string, required: true}
+      - name: channel
+        logicalType: string
+        required: true
+        enum: [{value: pos}]
+      - name: financial_status
+        logicalType: string
+        required: true
+        enum: [{value: paid}, {value: partially_refunded}, {value: refunded}, {value: pending}]
+      - {name: is_cancelled, logicalType: boolean, required: true}
+      - name: gross_order_total_aud
+        logicalType: number
+        required: true
+        description: Customer-facing total including GST, shipping and gift cards. Not net revenue.
+        logicalTypeOptions: {minimum: 0}
+      - name: shipping_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        logicalTypeOptions: {timezone: true}
+  - name: pos_order_lines
+    logicalType: object
+    physicalType: table
+    description: One receipt line per export. Monetary values are AUD, never cents.
+    customProperties:
+      - {property: ingestion.writeDisposition, value: append}
+      - {property: ingestion.driftPolicy, value: controlled}
+      - {property: dv.hub, value: hub_product}
+      - {property: dv.hubKey, value: sku}
+      - {property: dv.relatedHub, value: hub_order}
+      - {property: dv.relatedKey, value: order_id}
+      - {property: dv.link, value: lnk_order_line_product}
+      - {property: dv.satellite, value: sat_order_line_pos}
+      - {property: dv.descriptorSatellite, value: sat_product_pos}
+      - {property: dv.descriptorColumn, value: product_name}
+      - {property: dv.recordSource, value: POS}
+    quality:
+      - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
+      - type: sql
+        dimension: accuracy
+        description: Reject register updates sending discounts in cents rather than dollars.
+        query: >-
+          SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines
+          WHERE discount_amount_aud > gross_line_total_aud
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Require one version per line in each export.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, order_line_id FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines
+            GROUP BY _dlt_load_id, order_line_id HAVING COUNT(*) > 1
+          ) AS duplicates
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Each product must have a single name per snapshot.
+        query: >-
+          SELECT COUNT(*) FROM (
+            SELECT _dlt_load_id, TRIM(sku) FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines
+            GROUP BY _dlt_load_id, TRIM(sku) HAVING COUNT(DISTINCT product_name) > 1
+          ) AS conflicts
+        mustBe: 0
+      - type: sql
+        dimension: consistency
+        description: Each line must have a header in the same export and a non-blank SKU.
+        query: >-
+          SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines AS l
+          LEFT JOIN ${DATASET_PREFIX:-odcs_demo}.pos_orders AS h
+            ON h.order_id = l.order_id AND h._dlt_load_id = l._dlt_load_id
+          WHERE h.order_id IS NULL OR TRIM(l.sku) = ''
+        mustBe: 0
+    properties:
+      - {name: order_line_id, logicalType: integer, required: true, primaryKey: true}
+      - {name: order_id, logicalType: integer, required: true}
+      - {name: product_name, logicalType: string, required: true}
+      - {name: sku, logicalType: string, required: true}
+      - {name: dc_code, logicalType: string, required: true}
+      - name: net_quantity
+        description: Units retained after returns.
+        logicalType: integer
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: gross_line_total_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: discount_amount_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: refund_amount_aud
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - name: net_merchandise_sales_ex_gst
+        description: Exported merchandise amount after refunds and discounts, excluding GST and shipping.
+        logicalType: number
+        required: true
+        logicalTypeOptions: {minimum: 0}
+      - {name: is_gift_card, logicalType: boolean, required: true}

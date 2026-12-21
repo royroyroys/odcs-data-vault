@@ -9,7 +9,11 @@ body:
       options:
         - retail_source
         - customer_orders
-        - sandbox_retail
+        - shopify_orders
+        - pos_orders
+        - salesforce_customers
+        - sap_material_cogs
+        - commercial_margin
     validations:
       required: true
   - type: textarea

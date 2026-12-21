@@ -7,30 +7,18 @@ models:
     data_tests:
     - not_null
     - unique
-- name: sat_customer_details
-  columns:
-  - name: customer_hk
-    data_tests:
-    - not_null
-    - relationships:
-        arguments:
-          to: ref('hub_customer')
-          field: customer_hk
 - name: hub_order
   columns:
   - name: order_hk
     data_tests:
     - not_null
     - unique
-- name: sat_order_details
+- name: hub_product
   columns:
-  - name: order_hk
+  - name: product_hk
     data_tests:
     - not_null
-    - relationships:
-        arguments:
-          to: ref('hub_order')
-          field: order_hk
+    - unique
 - name: link_customer_order
   columns:
   - name: customer_order_hk
@@ -51,3 +39,193 @@ models:
         arguments:
           to: ref('hub_customer')
           field: customer_hk
+- name: lnk_customer_same_as
+  columns:
+  - name: customer_same_as_hk
+    data_tests:
+    - not_null
+    - unique
+  - name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+  - name: golden_customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: lnk_order_customer
+  columns:
+  - name: order_customer_hk
+    data_tests:
+    - not_null
+    - unique
+  - &id003
+    name: order_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_order')
+          field: order_hk
+  - &id004
+    name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: lnk_order_line_product
+  columns:
+  - name: order_line_product_hk
+    data_tests:
+    - not_null
+    - unique
+  - &id001
+    name: product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_product')
+          field: product_hk
+  - &id002
+    name: order_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_order')
+          field: order_hk
+- name: sat_customer_details
+  columns:
+  - name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: sat_customer_pos
+  columns:
+  - name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: sat_customer_salesforce
+  columns:
+  - name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: sat_customer_shopify
+  columns:
+  - name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: sat_order_details
+  columns:
+  - name: order_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_order')
+          field: order_hk
+- name: sat_order_line_pos
+  columns:
+  - name: product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_product')
+          field: product_hk
+  - name: order_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_order')
+          field: order_hk
+  - name: order_line_product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('lnk_order_line_product')
+          field: order_line_product_hk
+- name: sat_order_line_shopify
+  columns:
+  - *id001
+  - *id002
+  - name: order_line_product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('lnk_order_line_product')
+          field: order_line_product_hk
+- name: sat_order_pos
+  columns:
+  - name: order_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_order')
+          field: order_hk
+  - name: customer_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_customer')
+          field: customer_hk
+- name: sat_order_shopify
+  columns:
+  - *id003
+  - *id004
+- name: sat_product_pos
+  columns:
+  - name: product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_product')
+          field: product_hk
+- name: sat_product_sap
+  columns:
+  - name: product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_product')
+          field: product_hk
+- name: sat_product_shopify
+  columns:
+  - name: product_hk
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('hub_product')
+          field: product_hk

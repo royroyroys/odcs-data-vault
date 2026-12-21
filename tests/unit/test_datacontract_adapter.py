@@ -68,10 +68,10 @@ def test_export_html_creates_catalog_directory(tmp_path: Path) -> None:
 
 def test_landing_gate_rejects_rules_filtered_out_by_dimension(tmp_path: Path) -> None:
     shutil.copytree("config", tmp_path / "config")
-    path = tmp_path / "contracts/showcase/sandbox_retail/contract.odcs.yaml"
+    path = tmp_path / "contracts/sources/shopify/contract.odcs.yaml"
     path.parent.mkdir(parents=True)
-    source = Path("contracts/showcase/sandbox_retail/contract.odcs.yaml")
+    source = Path("contracts/sources/shopify/contract.odcs.yaml")
     path.write_text(source.read_text().replace("        dimension: accuracy\n", ""))
-    contract = ContractLocation(name="sandbox_retail", path=path)
+    contract = ContractLocation(name="shopify_orders", path=path)
     with pytest.raises(ValueError, match="landing quality rules require a dimension"):
         DataContractAdapter().test(contract, "duckdb", landing=True)

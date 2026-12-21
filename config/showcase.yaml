@@ -1,0 +1,46 @@
+sources:
+  commerce_online:
+    platform: Shopify Plus
+    owner: Digital Commerce
+    contract: contracts/sources/shopify/contract.odcs.yaml
+    collision_code: SHOP
+    drift_policy: controlled
+    transport: {pattern: rest_api, api_prefix: /api/v1, page_size: 2}
+    feeds: {orders: shopify_orders, order_lines: shopify_order_lines}
+    customer_reference: shopify_customer_ref
+  commerce_pos:
+    platform: Store POS / OMS
+    owner: Retail Operations
+    contract: contracts/sources/pos/contract.odcs.yaml
+    collision_code: POS
+    drift_policy: controlled
+    transport:
+      pattern: postgres_sql
+      connection_url_env: RETAIL_POSTGRES_URL
+      schema: retail
+      fallback: json
+    feeds: {orders: pos_orders, order_lines: pos_order_lines}
+    customer_reference: pos_customer_ref
+  erp:
+    platform: SAP S/4HANA
+    owner: ERP, Supply Chain & Finance
+    contract: contracts/sources/sap/contract.odcs.yaml
+    collision_code: SAP
+    drift_policy: strict
+    transport: {pattern: csv_batch, delimiter: ","}
+    feeds: {costs: sap_material_cogs}
+  crm:
+    platform: Salesforce CRM & Loyalty
+    owner: Marketing & CX
+    contract: contracts/sources/salesforce/contract.odcs.yaml
+    collision_code: SFDC
+    drift_policy: availability
+    transport: {pattern: ndjson_export, encoding: utf-8}
+    feeds: {contacts: salesforce_customers}
+consumer:
+  role: commercial_analytics
+  platform: Warehouse Gold Product
+  owner: Commercial Analytics
+  project_dir: dbt
+  product_contract: contracts/products/commercial_margin/contract.odcs.yaml
+  product_server: bigquery

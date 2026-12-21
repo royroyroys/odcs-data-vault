@@ -50,7 +50,11 @@ def run_pipeline(
 
         product_result = verify_products(pipeline_name, target)
         stages["product_contract"] = _result(product_result)
-        _require_success("consumer contract verification", product_result)
+        if not product_result.succeeded:
+            raise PipelineVerificationError(
+                "Consumer contract verification failed; mart QUARANTINED (untrusted). "
+                f"Do not publish.\n{product_result.output}"
+            )
 
         record = record.finish(RunStatus.SUCCEEDED, "Pipeline and verification completed")
         store.write_json(record.run_id, "stages.json", stages)

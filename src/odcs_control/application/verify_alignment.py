@@ -3,13 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
-from odcs_control.application.compile_contracts import showcase_path
-from odcs_control.domain.compile import compile_contract
 from odcs_control.settings import (
     ContractLocation,
     find_repo_root,
     load_pipeline,
     pipeline_contracts,
+    showcase_settings,
 )
 
 # Fixed-date sample receipts cannot meet a rolling live-source freshness SLA.
@@ -26,9 +25,22 @@ def verify_raw(
     pipeline_name: str | None, target: str = "duckdb", root: Path | None = None
 ) -> CommandResult:
     if pipeline_name is None:
-        path = showcase_path(root or find_repo_root())
-        contract = ContractLocation(name=path.parent.name, path=path)
-        return DataContractAdapter().test(contract, target, FIXTURE_CHECKS, landing=True)
+        adapter = DataContractAdapter()
+        results = [
+            adapter.test(
+                ContractLocation(name=path.parent.name, path=path),
+                target,
+                FIXTURE_CHECKS,
+                landing=True,
+            )
+            for path in (s.contract for s in showcase_settings(root).sources.values())
+        ]
+        failures = [r for r in results if not r.succeeded]
+        representative = failures[0] if failures else results[-1]
+        output = "\n".join(
+            f"{Path(r.command[-1]).parent.name}: {r.output}" for r in failures or results
+        )
+        return CommandResult(representative.command, representative.returncode, output)
     pipeline = load_pipeline(pipeline_name, root)
     source, _ = pipeline_contracts(pipeline)
     return DataContractAdapter().test(source, source.servers[target], landing=True)
@@ -38,11 +50,10 @@ def verify_products(
     pipeline_name: str | None, target: str = "duckdb", root: Path | None = None
 ) -> CommandResult:
     root = root or find_repo_root()
-    pipeline = load_pipeline(pipeline_name or "retail_postgres", root)
-    _, product = pipeline_contracts(pipeline)
     if pipeline_name is None:
-        landing = compile_contract(showcase_path(root), root=root, target=target)
-        return DataContractAdapter().test(
-            product, target, FIXTURE_CHECKS, mart_dataset=f"{landing.dataset}_information_marts"
-        )
+        dbt = showcase_settings(root).consumer
+        product = ContractLocation(name=dbt.product_contract.parent.name, path=dbt.product_contract)
+        server = dbt.product_server if target == "bigquery" else target
+        return DataContractAdapter().test(product, server, FIXTURE_CHECKS)
+    _, product = pipeline_contracts(load_pipeline(pipeline_name, root))
     return DataContractAdapter().test(product, product.servers[target])

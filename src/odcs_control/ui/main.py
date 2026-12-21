@@ -9,6 +9,9 @@ from odcs_control.settings import (
     contract_locations,
     find_repo_root,
     load_environment,
+    load_policy,
+    policy_names,
+    showcase_settings,
     validate_repository,
 )
 
@@ -81,15 +84,55 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
 
 
 def _preview(ui: Any) -> None:
+    registry = showcase_settings()
     contract, samples = load_samples()
     batches = deepcopy(samples)
     columns = {
         (table.name, column.name): column for table in contract.tables for column in table.columns
     }
-    ui.label(f"LOCAL PREVIEW  /  {contract.name}").classes("font-mono text-cyan-800")
+    ui.label(f"LOCAL PREVIEW  /  {len(contract.tables)} landing feeds").classes(
+        "font-mono text-cyan-800"
+    )
     ui.label("Would this batch reach the vault?").classes("text-3xl font-semibold")
-    if contract.purpose:
-        ui.label(contract.purpose).classes("text-base text-slate-600")
+    with ui.grid().classes("w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"):
+        for role, source in registry.sources.items():
+            with ui.card().props("flat bordered").classes("gap-1 p-4"):
+                ui.label(role).classes("font-mono text-xs text-cyan-800")
+                ui.label(source.platform).classes("font-semibold text-lg")
+                ui.label(source.owner).classes("text-slate-600")
+                ui.label(source.transport.pattern).classes("font-mono")
+                ui.label(f"{source.collision_code} · {source.drift_policy}")
+                if source.transport.pattern == "postgres_sql":
+                    ui.label("Preview uses the JSON fallback").classes("text-xs text-slate-600")
+    consumer = registry.consumer
+    ui.label(f"{consumer.platform}: {consumer.product_contract.parent.name} · {consumer.owner}")
+
+    for source in registry.sources.values():
+        if source.transport.pattern != "postgres_sql":
+            continue
+        extra = sorted(
+            {
+                field
+                for name in source.feeds.values()
+                for row in samples["green"][name]
+                for field in row
+                if (name, field) not in columns
+            }
+        )
+        if extra:
+            with ui.row().classes("items-center"):
+                choice = ui.toggle(policy_names(), value=source.drift_policy)
+                actions = {
+                    name: load_policy(name).drift["added_columns"] for name in policy_names()
+                }
+                ui.label().bind_text_from(
+                    choice,
+                    "value",
+                    lambda name, actions=actions, fields=extra: (
+                        f"Preview only · {', '.join(fields)} → {actions[name]}"
+                    ),
+                )
+                ui.label(f"Reviewed policy stays {source.drift_policy}.").classes("text-slate-600")
 
     @ui.refreshable
     def check() -> None:
@@ -105,7 +148,7 @@ def _preview(ui: Any) -> None:
             ui.label(" / ".join(f"{name}: {len(data)}" for name, data in rows.items()))
         if not issues:
             for (table, field), column in columns.items():
-                if column.allowed_values or column.minimum is not None:
+                if not column.restricted and (column.allowed_values or column.minimum is not None):
                     with ui.column().classes("gap-1"):
                         ui.label(f"{table}.{field}").classes("font-mono text-teal-800")
                         ui.label(", ".join(str(row.get(field)) for row in rows[table]))
@@ -114,9 +157,12 @@ def _preview(ui: Any) -> None:
             row = rows[issue.table][issue.index]
             label = f"{issue.table} ({issue.key}) / {issue.field}"
             column = columns[issue.table, issue.field]
-            editor = ui.number if column.type in {"INT64", "NUMERIC"} else ui.input
+            editor = ui.number if column.logical_type in {"integer", "number"} else ui.input
             with ui.column().classes("w-full gap-1"):
-                editor(label).bind_value(row, issue.field).props("outlined").classes("w-full")
+                if column.restricted:
+                    ui.label(f"{label} (restricted)")
+                else:
+                    editor(label).bind_value(row, issue.field).props("outlined").classes("w-full")
                 ui.label(f"Expected {issue.expected}").classes("text-red-800")
         ui.button("Recheck batch", on_click=check.refresh).props("no-caps unelevated")
 
@@ -134,9 +180,9 @@ def _preview(ui: Any) -> None:
                 ).props("no-caps")
                 ui.button("Reset", on_click=reset).props("flat no-caps")
             check()
-            ui.label("Required fields, enums and minimums only. Edits stay on this page.").classes(
-                "text-sm text-slate-600 mt-auto"
-            )
+            ui.label(
+                "Selected rules only. Edits stay on this page. Run the pipeline for all checks."
+            ).classes("text-sm text-slate-600 mt-auto")
         with ui.card().classes("w-full p-5 gap-4").props("flat bordered"):
             ui.label("Warehouse plan").classes("text-xl font-semibold")
             for table in contract.tables:
@@ -144,9 +190,12 @@ def _preview(ui: Any) -> None:
                 ui.label(f"{table.name} / {', '.join(table.business_keys)}").classes(
                     "font-mono text-cyan-800"
                 )
+                ui.label(f"{table.record_source} · {table.drift_policy}")
                 for role, target in (
                     ("Identity", table.dv_hub),
+                    ("Related", table.related_hub),
                     ("History", table.dv_satellite),
+                    ("Descriptor", table.descriptor_satellite),
                     ("Relationship", table.dv_link),
                 ):
                     if target:

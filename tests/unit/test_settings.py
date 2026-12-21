@@ -6,6 +6,7 @@ from odcs_control.settings import (
     ConfigurationError,
     find_repo_root,
     load_pipeline,
+    showcase_settings,
     validate_repository,
 )
 
@@ -14,7 +15,15 @@ def test_repository_configuration_is_valid() -> None:
     result = validate_repository()
     assert result["pipelines"] == ["retail_postgres"]
     assert result["policies"] == ["availability", "controlled", "strict"]
-    assert result["contracts"] == ["customer_orders", "retail_source", "sandbox_retail"]
+    assert result["contracts"] == [
+        "commercial_margin",
+        "customer_orders",
+        "pos_orders",
+        "retail_source",
+        "salesforce_customers",
+        "sap_material_cogs",
+        "shopify_orders",
+    ]
 
 
 def test_pipeline_uses_aliased_source_schema() -> None:
@@ -54,3 +63,13 @@ dbt:
 def test_repository_root_is_discovered() -> None:
     root = find_repo_root()
     assert (root / "pyproject.toml").is_file()
+
+
+def test_landing_table_cannot_redirect_fixture_lookup(tmp_path: Path) -> None:
+    registry = Path("config/showcase.yaml")
+    (tmp_path / "config").mkdir()
+    (tmp_path / registry).write_text(
+        registry.read_text().replace("costs: sap_material_cogs", "costs: ../other")
+    )
+    with pytest.raises(ConfigurationError, match="feeds.costs"):
+        showcase_settings(tmp_path)

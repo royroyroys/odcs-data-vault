@@ -18,7 +18,9 @@ The environment roots enable project services and create runtime service account
 
 The quickstart defaults to local state and application-default credentials. It enables only the Service Usage and BigQuery APIs by default. Set `enable_apis = false` if they are already enabled.
 
-`make gcp-up` compiles the showcase contract into the gitignored `generated_contracts.auto.tfvars.json`. Its `landing_dataset` (`DATASET_PREFIX`, default `odcs_demo`) and `landing_tables` feed `modules/contract_landing`. The quickstart also creates `<landing_dataset>_staging`, `<landing_dataset>_raw_vault` and `<landing_dataset>_information_marts`. dbt creates the transformation models, not OpenTofu.
+To inspect the inputs without provisioning anything, run `uv run odcs-control contracts compile` from the repository root. The four source agreements in the [registry](../config/showcase.yaml) supply six landing tables in the gitignored `terraform/examples/quickstart/generated_contracts.auto.tfvars.json`.
+
+`make gcp-up` compiles those inputs and runs OpenTofu. `landing_dataset` (`DATASET_PREFIX`, default `odcs_demo`) and `landing_tables` feed `modules/contract_landing`. The quickstart also creates `<landing_dataset>_staging`, `<landing_dataset>_raw_vault` and `<landing_dataset>_information_marts`. dbt creates the transformation models, not OpenTofu.
 
 Landing tables use `lifecycle { ignore_changes = [schema] }`. OpenTofu creates the initial tables, then dlt owns physical schema evolution, including `_dlt_load_id` and `_dlt_id`. This prevents later OpenTofu runs from trying to revert dlt-managed columns.
 

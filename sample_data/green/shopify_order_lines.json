@@ -1,0 +1,67 @@
+[
+  {
+    "order_line_id": 101,
+    "order_id": 5001,
+    "sku": "104829",
+    "dc_code": "DC_MEL",
+    "net_quantity": 2,
+    "gross_line_total_aud": 176.0,
+    "discount_amount_aud": 11.0,
+    "refund_amount_aud": 0.0,
+    "net_merchandise_sales_ex_gst": 150.0,
+    "is_gift_card": false,
+    "product_name": "Merino knit"
+  },
+  {
+    "order_line_id": 102,
+    "order_id": 5001,
+    "sku": "207001",
+    "dc_code": "DC_MEL",
+    "net_quantity": 1,
+    "gross_line_total_aud": 55.0,
+    "discount_amount_aud": 0.0,
+    "refund_amount_aud": 0.0,
+    "net_merchandise_sales_ex_gst": 50.0,
+    "is_gift_card": false,
+    "product_name": "Canvas tote"
+  },
+  {
+    "order_line_id": 103,
+    "order_id": 5001,
+    "sku": "GIFT-50",
+    "dc_code": "DC_MEL",
+    "net_quantity": 1,
+    "gross_line_total_aud": 50.0,
+    "discount_amount_aud": 0.0,
+    "refund_amount_aud": 0.0,
+    "net_merchandise_sales_ex_gst": 0.0,
+    "is_gift_card": true,
+    "product_name": "Gift card"
+  },
+  {
+    "order_line_id": 106,
+    "order_id": 5004,
+    "sku": "104829",
+    "dc_code": "DC_MEL",
+    "net_quantity": 1,
+    "gross_line_total_aud": 88.0,
+    "discount_amount_aud": 0.0,
+    "refund_amount_aud": 0.0,
+    "net_merchandise_sales_ex_gst": 80.0,
+    "is_gift_card": false,
+    "product_name": "Merino knit"
+  },
+  {
+    "order_line_id": 107,
+    "order_id": 5005,
+    "sku": "104829",
+    "dc_code": "DC_MEL",
+    "net_quantity": 1,
+    "gross_line_total_aud": 88.0,
+    "discount_amount_aud": 0.0,
+    "refund_amount_aud": 0.0,
+    "net_merchandise_sales_ex_gst": 80.0,
+    "is_gift_card": false,
+    "product_name": "Merino knit"
+  }
+]

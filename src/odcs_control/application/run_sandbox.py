@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -12,37 +11,20 @@ from odcs_control.adapters.dlt_adapter import (
     load,
     schema_from_resource_configs,
 )
-from odcs_control.application.compile_contracts import showcase_path
+from odcs_control.adapters.showcase_sources import Payloads, read_payloads
+from odcs_control.application.compile_contracts import showcase_contracts
 from odcs_control.application.run_transformation import run_transformation
 from odcs_control.application.verify_alignment import verify_products, verify_raw
-from odcs_control.domain.compile import compile_contract
 from odcs_control.domain.ingestion import project_dlt_resources
-from odcs_control.settings import find_repo_root
-
-type Payloads = dict[str, list[dict[str, Any]]]
-
-
-def read_payloads(payload_dir: Path) -> Payloads:
-    """Read *.json payloads, one list of rows per landing table."""
-    if not payload_dir.is_dir():
-        raise ValueError(f"Payload directory not found: {payload_dir}")
-    payloads: Payloads = {}
-    for path in sorted(payload_dir.glob("*.json")):
-        rows = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-            raise ValueError(f"{path} must contain a JSON array of row objects")
-        payloads[path.stem] = rows
-    if not payloads:
-        raise ValueError(f"No *.json payloads found in {payload_dir}")
-    return payloads
+from odcs_control.settings import ShowcaseSettings, find_repo_root, showcase_settings
 
 
 def _load_append_only(
     payloads: Payloads,
     dataset: str,
-    contract_path: Path,
     root: Path,
     target: str,
+    registry: ShowcaseSettings,
 ) -> list[str]:
     try:
         import dlt
@@ -53,7 +35,8 @@ def _load_append_only(
 
     configs = {
         config.name: config
-        for config in project_dlt_resources(contract_path, root, tuple(payloads))
+        for source in registry.sources.values()
+        for config in project_dlt_resources(source.contract, root, tuple(source.feeds.values()))
     }
     schema = schema_from_resource_configs("odcs_sandbox", tuple(configs.values()))
     resources = []
@@ -67,25 +50,32 @@ def _load_append_only(
 
 
 def run_sandbox(
-    payload_dir: str, root: Path | None = None, target: str = "duckdb"
+    payload_dir: str, root: Path | None = None, target: str = "duckdb", *, postgres: bool = False
 ) -> dict[str, Any]:
     """Load dated fixtures, gate landing, build the vault and check the mart."""
     root = root or find_repo_root()
     stages: dict[str, Any] = {}
-    payloads = read_payloads(root / payload_dir)
-
-    contract_path = showcase_path(root)
-    compiled = compile_contract(contract_path, root=root, target=target)
-
-    unknown = sorted(set(payloads) - {table.name for table in compiled.tables})
-    if unknown:
-        raise ValueError(f"Payload tables missing from the showcase contract: {', '.join(unknown)}")
-
-    loaded = _load_append_only(payloads, compiled.dataset, contract_path, root, target)
-    stages["load"] = {"target": target, "dataset": compiled.dataset, "tables": loaded}
+    registry = showcase_settings(root)
+    contracts = showcase_contracts(root, registry, target)
+    payloads = read_payloads(root / payload_dir, registry, postgres=postgres)
+    dataset = contracts[0].dataset
+    loaded = _load_append_only(payloads, dataset, root, target, registry)
+    transports = {
+        role: "json_fallback"
+        if not postgres and source.transport.pattern == "postgres_sql"
+        else source.transport.pattern
+        for role, source in registry.sources.items()
+    }
+    stages["load"] = {
+        "target": target,
+        "dataset": dataset,
+        "tables": loaded,
+        "transports": transports,
+    }
 
     test_result = verify_raw(None, target, root)
     stages["contract_test"] = _stage(test_result)
+    stages["contract_test"]["contracts"] = [contract.name for contract in contracts]
     if not test_result.succeeded:
         stages["halted"] = "Contract test failed; dbt was not executed."
         return {"status": "failed", "stages": stages}
@@ -97,6 +87,7 @@ def run_sandbox(
     verify = verify_products(None, target, root)
     stages["product_contract"] = _stage(verify)
     if not verify.succeeded:
+        stages["halted"] = "Product contract failed; mart QUARANTINED (untrusted). Do not publish."
         return {"status": "failed", "stages": stages}
     return {"status": "succeeded", "stages": stages}
 

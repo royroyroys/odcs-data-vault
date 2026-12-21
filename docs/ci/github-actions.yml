@@ -56,7 +56,10 @@ jobs:
           BASE_BRANCH: ${{ github.base_ref }}
         run: |
           git fetch --depth=1 origin "$BASE_BRANCH"
-          for contract in retail_source customer_orders sandbox_retail; do
+          for file in contracts/*/*/contract.odcs.yaml; do
+            # New agreements have no previous version to compare.
+            git cat-file -e "origin/$BASE_BRANCH:$file" 2>/dev/null || continue
+            contract=$(uv run python -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["name"])' "$file")
             uv run odcs-control contracts changelog --contract "$contract" --against "origin/$BASE_BRANCH"
             uv run odcs-control contracts breaking --contract "$contract" --against "origin/$BASE_BRANCH"
           done

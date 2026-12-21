@@ -18,7 +18,7 @@
 
 - Use Tally & Twill Group as the sole retailer in the current story. Keep the original fictional retailer's README, guide and ODCS metadata together in the [Example Domain #1 archive](https://github.com/royroyroys/odcs-data-vault/tree/b9dbe401f0c8843c897469598515b78316a84b07), not as a brand of the group.
 - Keep names in the README, demo and deployment guides, these instructions and human-facing ODCS `description`, `context` and team metadata only.
-- Digital Commerce owns PostgreSQL checkout; Retail Operations supplies POS JSON. Data Platform owns the control plane and Data Vault. Group Finance and Merchandising & Planning consume `customer_orders`.
+- Digital Commerce owns online orders and the separate PostgreSQL checkout exercise. Retail Operations supplies POS via PostgreSQL or its JSON snapshot. ERP, Supply Chain & Finance supplies costs; Marketing & CX supplies loyalty data. Commercial Analytics owns `commercial_margin`. Data Platform owns the control plane and Data Vault. Group Finance and Merchandising & Planning consume `customer_orders`.
 - Never hardcode brand names in `src/odcs_control/`, CLI commands or flags, OpenTofu modules, variables or prefixes, dbt generators or default dataset names. Swapping `contracts/` must not require changes to the core or infrastructure modules.
 - When explaining portability, show the same control plane applying to manufacturing, logistics and financial services.
 - Use Australian/British spelling: artefacts, behaviour, catalogue, centres, fulfilment, initialise, licence, recognised and specialised.

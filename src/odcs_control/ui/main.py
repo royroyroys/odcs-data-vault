@@ -129,7 +129,7 @@ def _preview(ui: Any) -> None:
                     choice,
                     "value",
                     lambda name, actions=actions, fields=extra: (
-                        f"Preview only · {', '.join(fields)} → {actions[name]}"
+                        f"Preview only · POS extra {', '.join(fields)} → {actions[name]}"
                     ),
                 )
                 ui.label(f"Reviewed policy stays {source.drift_policy}.").classes("text-slate-600")

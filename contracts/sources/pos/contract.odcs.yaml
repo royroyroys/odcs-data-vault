@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: 6511d2b7-3352-43bd-828f-9d4755385218
 name: pos_orders
-version: 1.0.0
+version: 1.0.1
 status: active
 domain: commerce
 description:
@@ -107,7 +107,7 @@ schema:
       - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
       - type: sql
         dimension: accuracy
-        description: Reject register updates sending discounts in cents rather than dollars.
+        description: Line discount cannot exceed gross line total.
         query: >-
           SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.pos_order_lines
           WHERE discount_amount_aud > gross_line_total_aud

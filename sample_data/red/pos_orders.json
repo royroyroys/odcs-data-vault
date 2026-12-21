@@ -9,7 +9,7 @@
     "shipping_aud": 0.0,
     "updated_at": "2026-06-02T02:15:00Z",
     "customer_segment": "member",
-    "click_and_collect_store_id": "MEL-014"
+    "pickup_store": "MEL-014"
   },
   {
     "order_id": 5003,
@@ -21,7 +21,7 @@
     "shipping_aud": 0.0,
     "updated_at": "2026-06-02T03:15:00Z",
     "customer_segment": "member",
-    "click_and_collect_store_id": "MEL-014"
+    "pickup_store": "MEL-014"
   },
   {
     "order_id": 5006,
@@ -33,6 +33,6 @@
     "shipping_aud": 0.0,
     "updated_at": "2026-06-02T06:15:00Z",
     "customer_segment": "member",
-    "click_and_collect_store_id": "MEL-014"
+    "pickup_store": "MEL-014"
   }
 ]

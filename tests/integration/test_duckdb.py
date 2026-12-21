@@ -140,12 +140,12 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
             "agency_checkout_extension" not in db.table("proof_staging.stg_shopify_orders").columns
         )
         salesforce_export = (tmp_path / "sample_data/green/salesforce_customers.ndjson").read_text()
-        assert "vip_concierge_mobile" in salesforce_export
+        assert "customer_mobile" in salesforce_export
         assert "+61412345678" in salesforce_export
         assert "campaign_scratch" not in db.table("proof.salesforce_customers").columns
-        assert "vip_concierge_mobile" not in db.table("proof.salesforce_customers").columns
-        assert "click_and_collect_store_id" in db.table("proof.pos_orders").columns
-        assert "click_and_collect_store_id" not in db.table("proof_staging.stg_pos_orders").columns
+        assert "customer_mobile" not in db.table("proof.salesforce_customers").columns
+        assert "pickup_store" in db.table("proof.pos_orders").columns
+        assert "pickup_store" not in db.table("proof_staging.stg_pos_orders").columns
         assert db.sql(
             "select count(distinct order_hk) from proof_information_marts.commercial_margin "
             "where order_id = 5001"

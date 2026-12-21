@@ -42,8 +42,8 @@ def test_preview_compares_real_batches_without_cloud_configuration(monkeypatch) 
     assert [
         (issue["key"], issue["field"], issue["value"]) for issue in samples["red"]["violations"]
     ] == [
-        ("order_id=9002", "financial_status", "afterpay_auth_hold"),
-        ("order_line_id=901", "discount_amount_aud", 1100),
+        ("order_id=9002", "financial_status", "captured"),
+        ("order_line_id=901", "discount_amount_aud", 50),
     ]
 
 

@@ -15,7 +15,7 @@
     "order_id": 9002,
     "customer_id": 1002,
     "channel": "online",
-    "financial_status": "settled",
+    "financial_status": "afterpay_auth_hold",
     "is_cancelled": false,
     "gross_order_total_aud": 55.0,
     "shipping_aud": 0.0,

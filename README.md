@@ -18,9 +18,10 @@ In a real mid-to-large retail business, no single system holds the full commerci
 
 Different teams own these platforms, and they rarely warn the data team before making changes. On the Friday before a winter sale:
 
-1. An agency updates a Shopify checkout extension and accidentally sends a discount in **cents instead of dollars** (A$1,100 off a A$110 item), plus an undocumented payment status.
-2. Merchandising launches a seasonal jacket before Finance loads its cost in SAP. A naive report then treats cost as `$0` and **falsely inflates gross margin**.
-3. Marketing adds an unapproved customer field to Salesforce exports that could leak personal data into the warehouse.
+1. An external agency leaks an unmapped Buy-Now-Pay-Later gateway status (`afterpay_auth_hold`) into the Shopify orders feed, and a checkout extension sends a discount in **cents instead of dollars** (A$1,100 off a A$110 item). The valid repair for the status is `paid`.
+2. Merchandising launches a seasonal jacket before Finance loads its SAP landed cost. A naive report then treats cost as `$0` and **falsely inflates gross margin**.
+3. Store POS starts sending an extra `click_and_collect_store_id` (for example `MEL-014`) that is not yet in the reviewed agreement.
+4. Marketing adds an unapproved `vip_concierge_mobile` field to Salesforce exports. The `availability` policy must strip that personal number before landing so it never becomes a DuckDB column.
 
 **What this repo demonstrates:** every feed is governed by a reviewed **Open Data Contract Standard (ODCS v3.2.0)** YAML file. The pipeline enforces schema-drift rules, tests incoming data at the gate, stops the build when an agreement is broken, and verifies the final reporting table before anyone trusts it.
 
@@ -67,18 +68,18 @@ make demo-pass   # Load 6 feeds -> validate 4 source contracts -> build Vault & 
 
 **What just happened?**
 
-1. `dlt` loaded **19 synthetic rows** across Shopify, POS, SAP, and Salesforce into DuckDB (`.artifacts/warehouse.duckdb`).
-2. `datacontract-cli` checked all 4 source agreements. Everything passed.
+1. `dlt` loaded **19 synthetic rows** across Shopify, POS, SAP, and Salesforce into DuckDB (`.artifacts/warehouse.duckdb`). Those 19 landing rows, and the **4 eligible order lines**, are a **compact 4-order test slice** that stands in for the 250+ store enterprise.
+2. `datacontract-cli` checked all 4 source agreements. Everything passed. Salesforce `availability` dropped `vip_concierge_mobile` before landing.
 3. `dbt 2.0` built the Data Vault and the `commercial_margin` reporting table (**83** models and tests passed).
-4. The consumer contract verified **43 checks** on `commercial_margin`, confirming **A$300.00 net merchandise sales** and **A$157.50 gross margin** across 4 eligible order lines ([see how to query the results](docs/demo-guide.md#monday-reconcile-margin)).
+4. The consumer contract verified **43 checks** on `commercial_margin`, confirming **A$300.00 net merchandise sales** and **A$157.50 gross margin** across those 4 eligible order lines ([see how to query the results](docs/demo-guide.md#monday-reconcile-margin)).
 
 ### Now Break It on Purpose
 
 | Command / Step | What It Proves | What You Will See |
 | :--- | :--- | :--- |
 | `make demo-pass` *(a second time)* | **Safe replays (idempotency)** | Raw landing grows from 19 to 38 rows. Vault history and the 4 final margin lines stay the same. |
-| `make demo-fail` | **Fail-closed source gate** | **Expected error exit.** A bad payment status and a cents-vs-dollars discount fail the source check. `dbt` is skipped, so the bad batch never updates Finance's table. The 13 bad rows stay in landing for investigation. |
-| [Run the uncosted SKU scenario](docs/demo-guide.md#thursday-a-seasonal-sku-has-no-cost) | **Consumer protection gate** | Landing passes and `dbt` builds the mart. The [`commercial_margin` contract](contracts/products/commercial_margin/contract.odcs.yaml) then catches the missing SAP cost and flags the table as untrusted. |
+| `make demo-fail` | **Fail-closed source gate** | **Expected error exit.** Unmapped BNPL status `afterpay_auth_hold` and a cents-as-dollars (minor-unit) discount fail the source check. `dbt` is skipped, so the bad batch never updates Finance's table. The 13 bad rows stay in landing for investigation. |
+| [Run the uncosted SKU scenario](docs/demo-guide.md#thursday-a-seasonal-sku-has-no-cost) | **Consumer protection gate** | Landing passes and `dbt` builds the mart. The [`commercial_margin` contract](contracts/products/commercial_margin/contract.odcs.yaml) then catches the sold SKU that is missing its SAP landed cost, which would otherwise falsely inflate Gross Margin, and flags the table as untrusted. |
 | `make demo-reset` | **Clean slate** | Deletes `.artifacts/warehouse.duckdb` so you can start fresh after a red run. *(Warning: this removes all schemas in that file, including any checkout data. Set `export DUCKDB_PATH=...` first if you want a separate database.)* |
 
 > **Why a second green run cannot clear a red run:** rejected rows stay in landing so a later good batch cannot hide an earlier failure. Use `make demo-reset` (or a new `DUCKDB_PATH`) for a clean run, or read [failure diagnosis and recovery](docs/operations.md). *(Offline tip: once Python and packages are cached, `UV_OFFLINE=1 make setup` runs offline.)*
@@ -149,9 +150,9 @@ make ui         # Starts the interactive browser app at http://127.0.0.1:8080
 
 **What to try in the UI:**
 
-1. Switch to **Red sample** and fix the invalid status `settled` → `paid` on order `9002`.
-2. Notice the dashboard still shows **STOP**, because line `901` has a A$1,100 discount on a A$110 item. Change it to `11` and recheck to turn the gate green.
-3. Toggle the store **drift policy** to see how `controlled`, `strict`, and `availability` handle an unexpected `register_extension` column.
+1. Switch to **Red sample** and fix the invalid status `afterpay_auth_hold` → `paid` on order `9002`. That value is an unmapped Buy-Now-Pay-Later gateway status leaked into the Shopify feed.
+2. Notice the dashboard still shows **STOP**, because line `901` has a A$1,100 discount on a A$110 item: a cents-vs-dollars (minor-unit) regression. Change it to `11` and recheck to turn the gate green.
+3. Toggle the store **drift policy** to see how `controlled`, `strict`, and `availability` handle an unexpected `click_and_collect_store_id` column (`MEL-014`).
 
 *(The preview UI runs in memory. It never modifies your DuckDB database or saved policy files.)*
 
@@ -183,9 +184,9 @@ Tally & Twill Group is a fictional apparel and lifestyle retailer with high-volu
 | Simulated Platform | Owning Team | Ingestion Format | Drift Policy | Collision Code | Why This Policy Fits |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [Shopify Plus](contracts/sources/shopify/contract.odcs.yaml) | Digital Commerce | Paginated REST API | `controlled` | `SHOP` | Agencies often add checkout columns. New columns can land for review, while bad values are still blocked. |
-| [Store POS / OMS](contracts/sources/pos/contract.odcs.yaml) | Retail Operations | PostgreSQL / JSON | `controlled` | `POS` | Store register extensions can land safely. Weekend trading keeps running. |
+| [Store POS / OMS](contracts/sources/pos/contract.odcs.yaml) | Retail Operations | PostgreSQL / JSON | `controlled` | `POS` | Extra `click_and_collect_store_id` values can land for review. Weekend trading keeps running. |
 | [SAP S/4HANA](contracts/sources/sap/contract.odcs.yaml) | ERP, Supply Chain & Finance | Batch CSV | `strict` | `SAP` | Financial and SKU master schemas are rigid. Any unexpected column or type shift stops the load. |
-| [Salesforce CRM](contracts/sources/salesforce/contract.odcs.yaml) | Marketing & CX | NDJSON export | `availability` | `SFDC` | Uncontracted fields are discarded before landing, so unreviewed personal data stays out of the warehouse. |
+| [Salesforce CRM](contracts/sources/salesforce/contract.odcs.yaml) | Marketing & CX | NDJSON export | `availability` | `SFDC` | Uncontracted fields such as `vip_concierge_mobile` are discarded before landing, so unreviewed personal data never becomes a DuckDB column. |
 
 Data Platform owns the control plane and Data Vault. Commercial Analytics owns `commercial_margin`. Group Finance and Merchandising & Planning consume `customer_orders` from the separate PostgreSQL checkout exercise.
 
@@ -207,8 +208,9 @@ Swap the files in `contracts/` and `config/` to reuse the same pattern in other 
 | :--- | :--- | :--- | :--- | :--- |
 | **Core Hubs & Links** | `customer`, `order`, `product` | `plant`, `work_order`, `part` | `consignment`, `facility`, `carrier` | `party`, `account`, `transaction` |
 | **Satellite history** | Loyalty tiers & landed costs | BOM & tolerance revisions | Routing & status checkpoints | KYC & credit-limit changes |
-| **Controlled additive drift** | Checkout adds `loyalty_tier` | ERP adds `batch_grade` | Scanner adds `handling_code` | Bank adds `channel_ref` |
-| **Contract gate (`demo-fail`)** | Unknown payment status or excessive discount | Invalid defect code or negative yield | Unknown scan event or missing weight | Unlisted currency or broken ledger sign |
+| **Controlled additive drift** | POS adds `click_and_collect_store_id` | ERP adds `batch_grade` | Scanner adds `handling_code` | Bank adds `channel_ref` |
+| **Contract gate (`demo-fail`)** | Unmapped BNPL status or cents-as-dollars discount | Invalid defect code or negative yield | Unknown scan event or missing weight | Unlisted currency or broken ledger sign |
+| **Consumer mart gate** | Sold SKU missing SAP landed cost | Completed build missing standard material cost | Delivered parcel missing carrier tariff rate | Settled trade missing FX conversion rate |
 
 ---
 

@@ -9,7 +9,7 @@ CREATE TABLE retail.pos_orders (
     shipping_aud NUMERIC(12, 2) NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     customer_segment TEXT NOT NULL,
-    register_extension TEXT
+    click_and_collect_store_id TEXT
 );
 
 CREATE TABLE retail.pos_order_lines (
@@ -27,9 +27,9 @@ CREATE TABLE retail.pos_order_lines (
 );
 
 INSERT INTO retail.pos_orders VALUES
-    (5001, 1001, 'pos', 'paid', false, 55, 0, '2026-06-02T02:15:00Z', 'member', 'self-service'),
-    (5003, 1002, 'pos', 'partially_refunded', false, 110, 0, '2026-06-02T03:15:00Z', 'member', 'self-service'),
-    (5006, 1001, 'pos', 'refunded', false, 55, 0, '2026-06-02T06:15:00Z', 'member', 'self-service');
+    (5001, 1001, 'pos', 'paid', false, 55, 0, '2026-06-02T02:15:00Z', 'member', 'MEL-014'),
+    (5003, 1002, 'pos', 'partially_refunded', false, 110, 0, '2026-06-02T03:15:00Z', 'member', 'MEL-014'),
+    (5006, 1001, 'pos', 'refunded', false, 55, 0, '2026-06-02T06:15:00Z', 'member', 'MEL-014');
 
 INSERT INTO retail.pos_order_lines VALUES
     (104, 5001, '104829', 'DC_SYD', 1, 55, 0, 0, 50, false, 'Merino knit'),

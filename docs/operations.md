@@ -30,7 +30,7 @@ FROM odcs_demo.shopify_order_lines
 WHERE discount_amount_aud > gross_line_total_aud;
 ```
 
-Expect line `901`, gross A$110, and discount A$1,100. The same batch also contains order `9002` with status `settled`. The [demo guide](demo-guide.md#friday-an-agency-sends-discounts-in-cents) shows both errors. A non-zero Make exit tells you the command failed. Confirm the expected rejection in the contract output.
+Expect line `901`, gross A$110, and discount A$1,100: a cents-vs-dollars (minor-unit) regression. The same batch also contains order `9002` with unmapped BNPL status `afterpay_auth_hold`. The [demo guide](demo-guide.md#friday-an-agency-sends-discounts-in-cents) shows both errors. A non-zero Make exit tells you the command failed. Confirm the expected rejection in the contract output.
 
 ## Recover without losing evidence
 

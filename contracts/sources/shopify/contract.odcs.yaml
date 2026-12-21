@@ -2,7 +2,7 @@ kind: DataContract
 apiVersion: v3.2.0
 id: b91c5be0-b17e-4c2f-8a6c-db9f5fd67cab
 name: shopify_orders
-version: 2.0.0
+version: 2.0.1
 status: active
 domain: commerce
 description:
@@ -107,7 +107,7 @@ schema:
       - {metric: rowCount, dimension: coverage, mustBeGreaterThan: 0}
       - type: sql
         dimension: accuracy
-        description: Reject agency extensions sending discounts in cents rather than dollars.
+        description: Line discount cannot exceed gross line total (catches unsplit order-level vouchers).
         query: >-
           SELECT COUNT(*) FROM ${DATASET_PREFIX:-odcs_demo}.shopify_order_lines
           WHERE discount_amount_aud > gross_line_total_aud

@@ -9,7 +9,7 @@ CREATE TABLE retail.pos_orders (
     shipping_aud NUMERIC(12, 2) NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     customer_segment TEXT NOT NULL,
-    click_and_collect_store_id TEXT
+    pickup_store TEXT
 );
 
 CREATE TABLE retail.pos_order_lines (

@@ -25,9 +25,9 @@ Each source has a matching sample. Here is what to look for:
 | Export | What to look for |
 | --- | --- |
 | [Shopify headers](../sample_data/green/shopify_orders.json) and [lines](../sample_data/green/shopify_order_lines.json) | A temporary `127.0.0.1` server serves `/api/v1/orders?page=1` and `/api/v1/order_lines?page=1`. Two rows per page force the client to fetch two header pages and three line pages. `agency_checkout_extension` lands in the raw table and stays out of staging. |
-| [Store headers](../sample_data/green/pos_orders.json) and [lines](../sample_data/green/pos_order_lines.json) | The default run uses the JSON snapshot. `make demo-postgres` reads the [same records](../fixtures/postgres/004_pos.sql) in a read-only PostgreSQL transaction. Store order `5001` is a different order from online order `5001`. Extra `click_and_collect_store_id` values such as `MEL-014` land under `controlled` and stay out of staging. |
+| [Store headers](../sample_data/green/pos_orders.json) and [lines](../sample_data/green/pos_order_lines.json) | The default run uses the JSON snapshot. `make demo-postgres` reads the [same records](../fixtures/postgres/004_pos.sql) in a read-only PostgreSQL transaction. Store order `5001` is a different order from online order `5001`. Extra `pickup_store` values such as `MEL-014` land under `controlled` and stay out of staging. |
 | [SAP material costs](../sample_data/green/sap_material_cogs.csv) | The CSV drop combines MARA/MARD/MBEW-style fields and uses a strict schema. Material `000000000000104829` is SKU `104829`. Melbourne and Sydney costs differ, so joining on SKU alone would double-count sales. |
-| [Salesforce contacts](../sample_data/green/salesforce_customers.ndjson) | Each NDJSON line is a contact. The availability policy discards `campaign_scratch` and the unapproved `vip_concierge_mobile` number (`+61412345678`) before landing, so that personal field never becomes a DuckDB column. The contact itself still lands. Restricted email digests never enter the mart. |
+| [Salesforce contacts](../sample_data/green/salesforce_customers.ndjson) | Each NDJSON line is a contact. The availability policy discards `campaign_scratch` and the unapproved `customer_mobile` number (`+61412345678`) before landing, so that personal field never becomes a DuckDB column. The contact itself still lands. Restricted email digests never enter the mart. |
 
 Data Platform checks every export with `datacontract test` before dbt runs. These dated samples check properties and quality. They do not check rolling freshness. `uv run odcs-control verify all --target duckdb` repeats both gates without appending records.
 
@@ -43,10 +43,10 @@ Verified: shopify_orders, pos_orders, sap_material_cogs, salesforce_customers
 dbt_build: PASS
 Summary: 83 total | 83 success
 product_contract: PASS
-🟢 Data contract is valid. Ran 43 checks. Took 0.534959 seconds.
+🟢 Data contract is valid. Ran 43 checks. Took 0.537447 seconds.
 ```
 
-The 83 dbt results cover the models and tests for this showcase. The 19 landing rows and four eligible margin lines (`A$300.00` net sales, `A$157.50` gross margin) are a compact 4-order test slice representing the 250+ store enterprise. Run this from the same shell to reconcile the mart. The connection closes before the next load. If you changed `DATASET_PREFIX`, replace `odcs_demo` in the SQL examples.
+The 83 dbt results cover the models and tests for this showcase. The 19 landing rows and four eligible margin lines (`A$300.00` net sales, `A$157.50` gross margin) are a compact 4-order test slice you can verify by eye. Run this from the same shell to reconcile the mart. The connection closes before the next load. If you changed `DATASET_PREFIX`, replace `odcs_demo` in the SQL examples.
 
 ```bash
 uv run --extra pipeline python - <<'PY'
@@ -118,21 +118,23 @@ DUCKDB_PATH="$seasonal/warehouse.duckdb" uv run --extra pipeline odcs-control sa
 
 Landing passes. A left join keeps the line, with null cost and margin. That missing SAP landed cost is the failure: publishing the line would treat cost as zero and falsely inflate Gross Margin. The [product agreement](../contracts/products/commercial_margin/contract.odcs.yaml) fails, the CLI exits 4, and the run reports **QUARANTINED (untrusted)**. That is a publication decision. The table stays in the warehouse, and consumers should treat it as unpublished. Correct the mapping or supply an approved cost snapshot, then rerun both gates.
 
-### Friday: an agency sends discounts in cents
+### Friday: an unsplit order voucher
 
-Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.json) discounts A$110 by A$1,100: a cents-vs-dollars (minor-unit) regression from a checkout extension. [Order 9002](../sample_data/red/shopify_orders.json) has `afterpay_auth_hold`, an unmapped Buy-Now-Pay-Later gateway status leaked into the Shopify feed. The valid repair remains `paid`. Captured output:
+Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.json) stamps the `A$50.00` `WINTER50` order promo onto a `A$45.00` tee, which leaves a `-A$5.00` net instead of prorating the voucher. The valid repair is `15.00`, the tee's prorated share. [Order 9002](../sample_data/red/shopify_orders.json) has `captured`, an unmapped payment-gateway synonym. The valid repair remains `paid`. Captured output:
 
 ```text
 $ make demo-fail
 ...
 contract_test: FAIL
 🔴 Data contract is invalid, found the following errors:
-1) shopify_orders.financial_status Check that field financial_status only
-contains enum values ['paid', 'partially_refunded', 'refunded', 'pending']:
+1) shopify_orders.financial_status Check that field financial_status only 
+contains enum values ['paid', 'partially_refunded', 'refunded', 'pending']: 
 Actual invalid_count(financial_status) was 1, expected = 0
-2) shopify_order_lines Reject agency extensions sending discounts in cents
-rather than dollars.: Actual custom_sql(shopify_order_lines) was 1, expected = 0
+2) shopify_order_lines Line discount cannot exceed gross line total (catches 
+unsplit order-level vouchers).: Actual custom_sql(shopify_order_lines) was 1, 
+expected = 0
 Contract test failed; dbt was not executed.
+make: *** [Makefile:93: demo-fail] Error 4
 ```
 
 The CLI exits 4 and Make returns non-zero. All 13 rows from the red batch remain in landing for triage. The vault and mart still reflect the last successful build. [Inspect or reset the failed run](operations.md) before starting another demonstration.
@@ -141,11 +143,11 @@ The CLI exits 4 and Make returns non-zero. All 13 rows from the red batch remain
 
 `make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL, and neither writes warehouse data.
 
-1. Select **Red sample**. Correct `afterpay_auth_hold` to `paid` and recheck. **STOP** remains because the cents-as-dollars discount still exceeds the line total.
-2. Try `11`, recheck for **PASS**, then select **Reset**.
-3. Toggle the POS policy for `click_and_collect_store_id`: controlled → review, strict → block, availability → discard. This only simulates drift decisions. The reviewed policy remains controlled. A preview **PASS** is a sample check, and the full warehouse checks still need a pipeline run.
+1. Select **Red sample**. Correct `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the `A$45` line total.
+2. Try `15`, recheck for **PASS**, then select **Reset**.
+3. Toggle the POS policy for `pickup_store`: controlled → review, strict → block, availability → discard. This only simulates drift decisions. The reviewed policy remains controlled. A preview **PASS** is a sample check, and the full warehouse checks still need a pipeline run.
 
-Digital Commerce's separate PostgreSQL checkout exercise keeps the `customer_orders` contract for Group Finance and Merchandising & Planning. Its source contract has no `loyalty_tier` field.
+Digital Commerce's standalone PostgreSQL DDL drift exercise (`make demo`) keeps the `customer_orders` contract for Group Finance and Merchandising & Planning. Its source contract has no `loyalty_tier` field.
 
 ### Start the disposable source
 

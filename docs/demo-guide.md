@@ -20,7 +20,7 @@ The default file is `.artifacts/warehouse.duckdb`. To keep this walkthrough sepa
 
 ### Monday: reconcile margin
 
-Each source has a matching sample. Here is what to look for:
+These channel and loyalty totals show true merchandise margin, which is the figure Commercial Analytics uses when deciding where promo spend should go. Each source has a matching sample. Here is what to look for:
 
 | Export | What to look for |
 | --- | --- |
@@ -99,7 +99,7 @@ Expect `Silver`, then `Platinum`. Only the CRM Satellite grows, from two rows to
 
 ### Thursday: a seasonal SKU has no cost
 
-The [integration test](../tests/integration/test_duckdb.py) gives line `101` a SKU with no matching cost. Reproduce it in a separate database so the main walkthrough stays trusted:
+Catching an uncosted seasonal SKU here stops buyers from misreading margin and reordering a low-profit style. The [integration test](../tests/integration/test_duckdb.py) gives line `101` a SKU with no matching cost. Reproduce it in a separate database so the main walkthrough stays trusted:
 
 ```bash
 seasonal=$(mktemp -d)
@@ -120,7 +120,7 @@ Landing passes. A left join keeps the line, with null cost and margin. That miss
 
 ### Friday: an unsplit order voucher
 
-Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.json) stamps the `A$50.00` `WINTER50` order promo onto a `A$45.00` tee, which leaves a `-A$5.00` net instead of prorating the voucher. The valid repair is `15.00`, the tee's prorated share. [Order 9002](../sample_data/red/shopify_orders.json) has `captured`, an unmapped payment-gateway synonym. The valid repair remains `paid`. Captured output:
+Blocking the bad promo export keeps peak trading and Click & Collect moving without rewriting Monday's sales lines. Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.json) stamps the `A$50.00` `WINTER50` order promo onto a `A$45.00` tee, which leaves a `-A$5.00` net instead of prorating the voucher. The valid repair is `15.00`, the tee's prorated share. [Order 9002](../sample_data/red/shopify_orders.json) has `captured`, an unmapped payment-gateway synonym. The valid repair remains `paid`. Captured output:
 
 ```text
 $ make demo-fail

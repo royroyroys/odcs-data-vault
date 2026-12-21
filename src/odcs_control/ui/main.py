@@ -16,6 +16,19 @@ from odcs_control.settings import (
 )
 
 
+def _business_impact(table: str, field: str) -> str | None:
+    return {
+        ("shopify_orders", "financial_status"): (
+            "Why retail cares: an unmapped captured status distorts sales lines, "
+            "so marketing could kill a working promo or overspend on a broken one."
+        ),
+        ("shopify_order_lines", "discount_amount_aud"): (
+            "Why retail cares: an unsplit A$50 voucher on a A$45 tee understates "
+            "promo performance and can send spend to the wrong offer."
+        ),
+    }.get((table, field))
+
+
 def serve_dashboard(environment_name: str, host: str, port: int) -> None:
     try:
         from nicegui import ui
@@ -133,6 +146,10 @@ def _preview(ui: Any) -> None:
                     ),
                 )
                 ui.label(f"Reviewed policy stays {source.drift_policy}.").classes("text-slate-600")
+            ui.label(
+                "Why retail cares: Store Ops can ship Click & Collect for review "
+                "without waiting on a warehouse sprint."
+            ).classes("text-sm text-slate-600")
 
     @ui.refreshable
     def check() -> None:
@@ -164,6 +181,9 @@ def _preview(ui: Any) -> None:
                 else:
                     editor(label).bind_value(row, issue.field).props("outlined").classes("w-full")
                 ui.label(f"Expected {issue.expected}").classes("text-red-800")
+                impact = _business_impact(issue.table, issue.field)
+                if impact:
+                    ui.label(impact).classes("text-sm text-slate-600")
         ui.button("Recheck batch", on_click=check.refresh).props("no-caps unelevated")
 
     def reset() -> None:

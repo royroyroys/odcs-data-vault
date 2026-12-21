@@ -1,6 +1,6 @@
 # Tally & Twill Group: Data Contract Showcase (ODCS + Data Vault)
 
-This repository is a local, zero-cloud reference warehouse for a fictional omnichannel retailer, **Tally & Twill Group**. It simulates **Shopify Plus**, **Store POS**, **SAP S/4HANA**, and **Salesforce CRM**, then runs those feeds through **DuckDB**, **`dlt`**, **`datacontract-cli`**, **dbt 2.0**, and **NiceGUI**.
+This local, zero-cloud reference warehouse for **Tally & Twill Group** shows how Data Contracts let retail teams ship store features faster, trust promo and margin numbers on Monday morning, and keep bad upstream data out of financial reports. It simulates **Shopify Plus**, **Store POS**, **SAP S/4HANA**, and **Salesforce CRM** with **DuckDB**, **`dlt`**, **`datacontract-cli`**, **dbt 2.0**, and **NiceGUI**, and it also shows data engineers how those tools enforce reviewed agreements.
 
 The core demo needs no SaaS accounts, Docker, or cloud logins. Each feed is governed by a reviewed **Open Data Contract Standard (ODCS v3.2.0)** YAML file. `dlt` enforces schema-change rules at load time, `datacontract-cli` tests data quality, and dbt builds a **Data Vault 2.0** plus the `commercial_margin` reporting table. The reviewed ODCS YAML file is the source of truth: each tool reads the agreement, and neither tool silently rewrites the other.
 
@@ -10,12 +10,12 @@ The core demo needs no SaaS accounts, Docker, or cloud logins. Each feed is gove
 
 Upstream teams rarely warn the data team before a change. The contracts turn those surprises into one of four outcomes:
 
-| Decision | Upstream surprise | What the pipeline does |
-| :--- | :--- | :--- |
-| **STOP (Source gate)** | Shopify sends an unmapped status (`captured`) and stamps an unsplit `A$50` order voucher onto a `A$45` tee. | The source check fails, `dbt` is skipped, and the bad rows stay in landing for triage. |
-| **QUARANTINE (Consumer gate)** | A seasonal jacket sells before SAP Finance loads its landed cost. | `dbt` builds `commercial_margin`, then the consumer contract catches the missing cost (preventing a fake margin spike) and marks the mart untrusted. |
-| **ALLOW FOR REVIEW (`controlled` drift)** | Store POS adds `pickup_store` (`MEL-014`). | The new column lands for review, and Friday trading keeps running. |
-| **DROP BEFORE LANDING (`availability` drift)** | Salesforce exports an unapproved `customer_mobile` field. | Ingestion strips the field so raw personal data never becomes a DuckDB column. |
+| Decision | Upstream surprise | What the pipeline does | Why retail cares |
+| :--- | :--- | :--- | :--- |
+| **STOP (Source gate)** | Shopify sends an unmapped status (`captured`) and stamps an unsplit `A$50` order voucher onto a `A$45` tee. | The source check fails, `dbt` is skipped, and the bad rows stay in landing for triage. | Marketing does not kill a working promo, or overspend on a broken one, based on distorted sales lines. |
+| **QUARANTINE (Consumer gate)** | A seasonal jacket sells before SAP Finance loads its landed cost. | `dbt` builds `commercial_margin`, then the consumer contract catches the missing cost and marks the mart untrusted. | Buyers do not see a fake margin spike and reorder a low-profit style. |
+| **ALLOW FOR REVIEW (`controlled` drift)** | Store POS adds `pickup_store` (`MEL-014`). | The new column lands for review, and Friday trading keeps running. | Store Ops ships Click & Collect before peak trade without waiting on a warehouse sprint. |
+| **DROP BEFORE LANDING (`availability` drift)** | Salesforce exports an unapproved `customer_mobile` field. | Ingestion strips the field so raw personal data never becomes a DuckDB column. | Marketing launches loyalty campaigns faster without triggering privacy leaks. |
 
 ---
 
@@ -29,8 +29,6 @@ Upstream teams rarely warn the data team before a change. The contracts turn tho
     * **SAP S/4HANA** → batch CSV files
     * **Salesforce CRM** → NDJSON exports
 * **Time to run:** the first `make setup` downloads tools and Python packages. After that, a pipeline run finishes in seconds.
-
-The default warehouse file is `.artifacts/warehouse.duckdb`. To keep an existing warehouse, set `export DUCKDB_PATH=.artifacts/walkthrough.duckdb` **before** the first load and keep that value in the same shell.
 
 ### Tech Stack at a Glance
 
@@ -70,7 +68,7 @@ make demo-pass   # Load 6 feeds -> validate 4 source contracts -> build Vault & 
 | `make demo-pass` *(a second time)* | **Safe replays (idempotency)** | Raw landing grows from 19 to 38 rows. Vault history and the 4 final margin lines stay the same. |
 | `make demo-fail` | **Fail-closed source gate** | **Expected error exit.** The STOP case above fails the source check. `dbt` is skipped, so the bad batch never updates Finance's table. The 13 bad rows stay in landing for investigation. |
 | [Run the uncosted SKU scenario](docs/demo-guide.md#thursday-a-seasonal-sku-has-no-cost) | **Consumer protection gate** | The QUARANTINE case above: landing passes, `dbt` builds the mart, then the [`commercial_margin` contract](contracts/products/commercial_margin/contract.odcs.yaml) flags the table as untrusted. |
-| `make demo-reset` | **Clean slate** | Deletes `.artifacts/warehouse.duckdb` so you can start fresh after a red run. *(Warning: this removes all schemas in that file, including any checkout data. Set `export DUCKDB_PATH=...` first if you want a separate database.)* |
+| `make demo-reset` | **Clean slate** | Deletes `.artifacts/warehouse.duckdb` so you can start fresh after a red run. *(Warning: this removes all schemas in that file, including any checkout data. To keep an existing warehouse, set `export DUCKDB_PATH=.artifacts/walkthrough.duckdb` **before** the first load and keep that value in the same shell.)* |
 
 > **Why a second green run cannot clear a red run:** rejected rows stay in landing so a later good batch cannot hide an earlier failure. Use `make demo-reset` (or a new `DUCKDB_PATH`) for a clean run, or read [failure diagnosis and recovery](docs/operations.md). *(Offline tip: once Python and packages are cached, `UV_OFFLINE=1 make setup` runs offline.)*
 
@@ -166,7 +164,7 @@ Once you have seen the local DuckDB flow, you can swap in real infrastructure. T
 
 ### Option B: Deploy to Google BigQuery (OpenTofu + `dbt --target bigquery`)
 
-Follow the [GCP deployment guide](docs/gcp-deployment.md) to configure ADC, `GCP_PROJECT`, and location. Then run `make setup-gcp`, `make gcp-up`, `make gcp-demo-pass`, `make gcp-demo-fail`, and `make gcp-down`. All dbt models compile offline for BigQuery. Cloud execution is opt-in and may incur GCP charges. Live deployment and recovery are unverified in this repository.
+Follow the [GCP deployment guide](docs/gcp-deployment.md) to configure ADC, `GCP_PROJECT`, and location. Then run `make setup-gcp`, `make gcp-up`, `make gcp-demo-pass`, `make gcp-demo-fail`, and `make gcp-down`. All dbt models compile offline for BigQuery. Cloud execution is opt-in and may incur GCP charges. BigQuery SQL compiles and validates offline; live GCP provisioning and runs are opt-in and user-verified.
 
 ---
 
@@ -193,7 +191,7 @@ Data Platform owns the control plane and Data Vault. Commercial Analytics owns `
 
 ### Built to Be Swapped to Other Industries
 
-The platform is driven by a central [source registry](config/showcase.yaml) and [SHA-256 collision-code macros](dbt/macros/dv_utils.sql), so ID `1001` in Shopify stays distinct from ID `1001` in SAP. Run `make docs-export` to generate an HTML data catalogue. That catalogue includes ODCS v3.2 `context`, `semanticType`, `synonyms`, and `deprecated` metadata, which helps analysts and AI assistants tell gross order totals apart from recognised net revenue.
+The platform is driven by a central [source registry](config/showcase.yaml) and [SHA-256 collision-code macros](dbt/macros/dv_utils.sql), so ID `1001` in Shopify stays distinct from ID `1001` in SAP. Run `make docs-export` to generate an HTML data catalogue. That catalogue includes ODCS v3.2 `context`, `semanticType`, `synonyms`, and `deprecated` metadata, which helps analysts and AI assistants tell gross order totals apart from recognised net revenue. Merchandising, Finance, and AI assistants then share one agreed profit definition, so Monday trade meetings can focus on markdowns and stock transfers instead of reconciling spreadsheets.
 
 Swap the files in `contracts/` and `config/` to reuse the same pattern in other sectors:
 
@@ -211,7 +209,7 @@ Swap the files in `contracts/` and `config/` to reuse the same pattern in other 
 
 | Path | What Lives Here |
 | :--- | :--- |
-| `contracts/` | 5 source ODCS v3.2.0 contracts and 2 consumer product contracts (`commercial_margin`, `customer_orders`) |
+| `contracts/` | 5 source ODCS v3.2.0 contracts (4 omnichannel feeds + 1 standalone PostgreSQL exercise) and 2 consumer product contracts (`commercial_margin`, `customer_orders`) |
 | `config/` | Central source registry (`showcase.yaml`), environments, pipeline selection, and drift policies |
 | `src/odcs_control/` | Python CLI, application services, `dlt` transport adapters, `datacontract-cli` runner, and NiceGUI app |
 | `dbt/` | Shared DuckDB/BigQuery profile, Data Vault SHA-256 macros, Raw Vault models, and Gold marts |

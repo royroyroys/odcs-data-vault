@@ -18,14 +18,19 @@ def load(
     name: str,
     data: Any,
     schema: Any,
+    *,
+    database: Path | None = None,
+    pipelines_dir: Path | None = None,
 ) -> Any:
     """Close the writer before the contract and dbt processes open the same file."""
     import dlt
 
+    state_dir = pipelines_dir or (root / ".dlt-pipelines")
+
     def run(destination: Any) -> Any:
         pipeline = dlt.pipeline(
             pipeline_name=f"{name}_to_{target}",
-            pipelines_dir=str(root / ".dlt-pipelines"),
+            pipelines_dir=str(state_dir),
             destination=destination,
             dataset_name=dataset,
         )
@@ -42,7 +47,7 @@ def load(
 
     import duckdb
 
-    path = duckdb_path(root)
+    path = database.resolve() if database is not None else duckdb_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     # DuckDB 2 writes a newer storage format than the dbt-oss 2.0 driver can open.
     with duckdb.connect(str(path), config={"storage_compatibility_version": "v1.5.0"}) as db:

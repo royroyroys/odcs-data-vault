@@ -132,7 +132,7 @@ For a step-by-step walkthrough of inspecting rejected receipts and querying hist
 
 ## 2. Try the Interactive Browser App (NiceGUI)
 
-Want to see contract validation visually without touching the database? Launch the local NiceGUI playground (no Docker or PostgreSQL required):
+Want to repair a red batch and watch the real source gate respond? Launch the local NiceGUI playground (no Docker or PostgreSQL required):
 
 ```bash
 make preview    # Quick terminal comparison of green vs. red samples
@@ -145,7 +145,7 @@ make ui         # Starts the interactive browser app at http://127.0.0.1:8080
 2. Notice **STOP** remains, because line `901` still has the unsplit `50` discount on the `A$45` tee. Change it to `15` and recheck.
 3. Toggle the store **drift policy** to see how `controlled`, `strict`, and `availability` handle the unexpected `pickup_store` column (`MEL-014`).
 
-*(The preview UI runs in memory. It never modifies your DuckDB database or saved policy files.)*
+*(`make ui` runs the reviewed ODCS v3.2.0 YAML contracts, `dlt` drift policies, and `datacontract-cli` checks against an isolated scratch DuckDB file. It never reads or writes `.artifacts/warehouse.duckdb` or saved policy files in `config/`. `make preview` stays a fast, non-destructive terminal comparison.)*
 
 ---
 
@@ -212,11 +212,11 @@ Swap the files in `contracts/` and `config/` to reuse the same pattern in other 
 | `contracts/` | 5 source ODCS v3.2.0 contracts (4 omnichannel feeds + 1 standalone PostgreSQL exercise) and 2 consumer product contracts (`commercial_margin`, `customer_orders`) |
 | `config/` | Central source registry (`showcase.yaml`), environments, pipeline selection, and drift policies |
 | `src/odcs_control/` | Python CLI, application services, `dlt` transport adapters, `datacontract-cli` runner, and NiceGUI app |
-| `dbt/` | Shared DuckDB/BigQuery profile, Data Vault SHA-256 macros, Raw Vault models, and Gold marts |
+| `dbt/` | Shared DuckDB/BigQuery profile, Data Vault SHA-256 macros, Raw Vault models, and Consumer Marts |
 | `terraform/` | Optional OpenTofu modules for provisioning BigQuery datasets and landing tables |
 | `fixtures/`, `sample_data/`, `scenarios/` | Deterministic synthetic retail feeds and repeatable failure/drift payloads |
-| `docs/` | Walkthroughs, operations runbook, governance rules, and architecture decisions |
+| `docs/` | Walkthroughs, operations runbook, governance rules, architecture decisions, and [architecture trade-offs](docs/architecture-tradeoffs.md) |
 
-Run `make help` or `uv run odcs-control --help` for all commands. See [replacing a platform](config/README.md#replacing-a-platform) or [changing the domain](docs/demo-guide.md#change-the-domain-not-the-platform) to adapt this repo to your own company.
+Run `make help` or `uv run odcs-control --help` for all commands. See [replacing a platform](config/README.md#replacing-a-platform) or [changing the domain](docs/demo-guide.md#change-the-domain-not-the-platform) to adapt this repo to your own company. For the modelling, provisioning, and production-scaling choices behind this showcase, read [architecture trade-offs](docs/architecture-tradeoffs.md).
 
-[Development](docs/local-development.md) · [Operations](docs/operations.md) · [Automation](docs/automation.md) · [Example Domain #1 (archive)](https://github.com/royroyroys/odcs-data-vault/tree/b9dbe401f0c8843c897469598515b78316a84b07) · [MIT licence](LICENSE)
+[Development](docs/local-development.md) · [Operations](docs/operations.md) · [Architecture trade-offs](docs/architecture-tradeoffs.md) · [Automation](docs/automation.md) · [Example Domain #1 (archive)](https://github.com/royroyroys/odcs-data-vault/tree/b9dbe401f0c8843c897469598515b78316a84b07) · [MIT licence](LICENSE)

@@ -59,6 +59,8 @@ class DataContractAdapter:
         *,
         landing: bool = False,
         mart_dataset: str | None = None,
+        duckdb_database: Path | None = None,
+        dataset_prefix: str | None = None,
     ) -> CommandResult:
         arguments = ["test", "--server", server]
         if checks:
@@ -70,7 +72,13 @@ class DataContractAdapter:
             arguments += ["--dimension", ",".join(LANDING_DIMENSIONS)]
         env = os.environ.copy()
         if server == "duckdb":
-            env["DUCKDB_PATH"] = str(duckdb_path(find_repo_root(contract.path)))
+            env["DUCKDB_PATH"] = str(
+                duckdb_database.resolve()
+                if duckdb_database is not None
+                else duckdb_path(find_repo_root(contract.path))
+            )
+            if dataset_prefix:
+                env["DATASET_PREFIX"] = dataset_prefix
         elif server == "bigquery" and "GCP_PROJECT_ID" in env:
             env["GCP_PROJECT"] = resolve_project()
         if mart_dataset:

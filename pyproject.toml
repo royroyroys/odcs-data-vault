@@ -26,6 +26,11 @@ pipeline = [
 bigquery = ["dlt[bigquery]>=1.33,<2"]
 ui = [
   "nicegui>=4.2.0,<5",
+  "dlt[duckdb]>=1.33,<2",
+  "meteorjson[orjson]>=3.13.0,<4",
+  "psutil>=7,<8",
+  "psycopg[binary]>=3.3,<4",
+  "SQLAlchemy>=2.1,<3",
 ]
 
 [project.scripts]

@@ -22,7 +22,12 @@ def verify_source(pipeline_name: str) -> CommandResult:
 
 
 def verify_raw(
-    pipeline_name: str | None, target: str = "duckdb", root: Path | None = None
+    pipeline_name: str | None,
+    target: str = "duckdb",
+    root: Path | None = None,
+    *,
+    database: Path | None = None,
+    dataset_prefix: str | None = None,
 ) -> CommandResult:
     if pipeline_name is None:
         adapter = DataContractAdapter()
@@ -32,6 +37,8 @@ def verify_raw(
                 target,
                 FIXTURE_CHECKS,
                 landing=True,
+                duckdb_database=database,
+                dataset_prefix=dataset_prefix,
             )
             for path in (s.contract for s in showcase_settings(root).sources.values())
         ]

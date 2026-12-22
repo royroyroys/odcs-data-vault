@@ -2,7 +2,7 @@
 
 A drift policy answers a simple question: if an upstream system changes shape, what should the loader do?
 
-Each ingestible schema object selects one central policy with `ingestion.driftPolicy`. The dlt projector looks up that name in `config/policies/`. An unknown name fails lint and compilation. The [source registry](../config/showcase.yaml) records the expected policy and collision code. Compilation and loading reject mismatches, so the registry cannot override the contract. The dashboard can simulate the three possible decisions for an extra POS `pickup_store` field. That simulation leaves the runtime policy unchanged.
+Each ingestible schema object selects one central policy with `ingestion.driftPolicy`. The dlt projector looks up that name in `config/policies/`. An unknown name fails lint and compilation. The [source registry](../config/showcase.yaml) records the expected policy and collision code. Compilation and loading reject mismatches, so the registry cannot override the contract. The dashboard can load the extra POS `pickup_store` field under each policy into an isolated scratch DuckDB file. That experiment leaves the reviewed runtime policy unchanged.
 
 ## Controlled
 

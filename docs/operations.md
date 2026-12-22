@@ -1,6 +1,6 @@
 # Operations
 
-This page explains how to re-check a warehouse, diagnose a failed run, and recover without losing the evidence of a bad batch.
+This page explains how to re-check a warehouse, diagnose a failed run, and recover without losing the evidence of a bad batch. The local halt-and-keep-landing behaviour is intentional for this showcase; production teams can wrap the same gates in batch-scoped Write-Audit-Publish, as described in [architecture trade-offs](architecture-tradeoffs.md).
 
 ## Check the local margin showcase
 

@@ -25,6 +25,11 @@ def _load_append_only(
     root: Path,
     target: str,
     registry: ShowcaseSettings,
+    *,
+    database: Path | None = None,
+    pipelines_dir: Path | None = None,
+    pipeline_name: str = "odcs_sandbox",
+    policy_overrides: dict[str, str] | None = None,
 ) -> list[str]:
     try:
         import dlt
@@ -33,19 +38,36 @@ def _load_append_only(
             "Sandbox loading requires the pipeline extra: uv sync --extra pipeline"
         ) from exc
 
-    configs = {
-        config.name: config
-        for source in registry.sources.values()
-        for config in project_dlt_resources(source.contract, root, tuple(source.feeds.values()))
-    }
-    schema = schema_from_resource_configs("odcs_sandbox", tuple(configs.values()))
+    configs = {}
+    for source in registry.sources.values():
+        tables = tuple(source.feeds.values())
+        override = None
+        if policy_overrides:
+            selected = {policy_overrides[table] for table in tables if table in policy_overrides}
+            if len(selected) > 1:
+                raise ValueError(f"{source.platform}: landing tables must share one drift policy")
+            override = next(iter(selected), None)
+        for config in project_dlt_resources(
+            source.contract, root, tables, policy_override=override
+        ):
+            configs[config.name] = config
+    schema = schema_from_resource_configs(pipeline_name, tuple(configs.values()))
     resources = []
     for table, rows in payloads.items():
         config = configs[table]
         resource = dlt.resource(rows, name=config.name)
         apply_resource_config(resource, config)
         resources.append(resource)
-    load(root, target, dataset, "odcs_sandbox", resources, schema)
+    load(
+        root,
+        target,
+        dataset,
+        pipeline_name,
+        resources,
+        schema,
+        database=database,
+        pipelines_dir=pipelines_dir,
+    )
     return list(payloads)
 
 

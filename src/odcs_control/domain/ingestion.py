@@ -426,6 +426,7 @@ def project_dlt_resources(
     path: Path,
     root: Path | None = None,
     selected_tables: tuple[str, ...] = (),
+    policy_override: str | None = None,
 ) -> tuple[DltResourceConfig, ...]:
     """Project reviewed ODCS one way into deterministic in-memory dlt resource hints."""
     root = root or find_repo_root(path)
@@ -434,6 +435,11 @@ def project_dlt_resources(
     policies: dict[str, PolicySettings] = {}
     resources: list[DltResourceConfig] = []
     matched: set[str] = set()
+    if policy_override is not None and policy_override not in policy_names(root):
+        raise ContractSemanticError(
+            f"{path}: unknown drift policy override {policy_override!r}; available policies: "
+            + ", ".join(policy_names(root))
+        )
     for obj, semantics in zip(parsed.document.schema_ or [], parsed.objects, strict=True):
         if selected and not selected.intersection((semantics.name, semantics.logical_name)):
             continue
@@ -444,10 +450,11 @@ def project_dlt_resources(
                 f"{_location(path, semantics.logical_name)}: dlt projection requires "
                 "ingestion.driftPolicy; ingestion.writeDisposition defaults to 'append'"
             )
-        policy = policies.get(ingestion.drift_policy)
+        policy_name = policy_override or ingestion.drift_policy
+        policy = policies.get(policy_name)
         if policy is None:
-            policy = load_policy(ingestion.drift_policy, root)
-            policies[ingestion.drift_policy] = policy
+            policy = load_policy(policy_name, root)
+            policies[policy_name] = policy
         columns = tuple(
             _project_column(prop, prop_semantics)
             for prop, prop_semantics in zip(obj.properties or [], semantics.properties, strict=True)

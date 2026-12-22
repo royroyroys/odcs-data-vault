@@ -141,11 +141,11 @@ The CLI exits 4 and Make returns non-zero. All 13 rows from the red batch remain
 
 ## 2. PostgreSQL drift scenarios & NiceGUI
 
-`make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL, and neither writes warehouse data.
+`make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL. `make preview` writes nothing. `make ui` loads the current sample into an isolated scratch DuckDB file and runs the reviewed ODCS contracts with `datacontract-cli`. It never reads or writes `.artifacts/warehouse.duckdb` or saved policy files.
 
-1. Select **Red sample**. Correct `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the `A$45` line total.
-2. Try `15`, recheck for **PASS**, then select **Reset**.
-3. Toggle the POS policy for `pickup_store`: controlled → review, strict → block, availability → discard. This only simulates drift decisions. The reviewed policy remains controlled. A preview **PASS** is a sample check, and the full warehouse checks still need a pipeline run.
+1. Select **Red sample**. Correct `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the `A$45` line total. The page shows the actual `datacontract-cli` errors.
+2. Try `15`, recheck for **PASS**, then select **Reset Sandbox**.
+3. Toggle the POS policy for `pickup_store`: controlled → review, strict → block, availability → discard. `dlt` loads the store rows into the scratch file and the page shows the resulting landing columns. The reviewed policy remains controlled. A sandbox **PASS** proves the landing contracts. Vault history and `commercial_margin` still need a pipeline run.
 
 Digital Commerce's standalone PostgreSQL DDL drift exercise (`make demo`) keeps the `customer_orders` contract for Group Finance and Merchandising & Planning. Its source contract has no `loyalty_tier` field.
 

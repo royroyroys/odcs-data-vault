@@ -141,11 +141,13 @@ The CLI exits 4 and Make returns non-zero. All 13 rows from the red batch remain
 
 ## 2. PostgreSQL drift scenarios & NiceGUI
 
-`make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL. `make preview` writes nothing. `make ui` loads the current sample into an isolated scratch DuckDB file and runs the reviewed ODCS contracts with `datacontract-cli`. It never reads or writes `.artifacts/warehouse.duckdb` or saved policy files.
+`make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL. `make preview` writes nothing. `make ui` loads the current sample into an isolated scratch DuckDB file and runs the reviewed source contracts' property and quality checks with `datacontract-cli`. It reads the saved policies for the drift experiment but does not change them or access the CLI warehouse. Rolling freshness is not checked against the dated samples.
+
+Sandbox checks run in the background. The editable fields come from supported preview rules in the contracts; inspect the full contract output for checks that do not have an editor.
 
 1. Select **Red sample**. Correct `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the `A$45` line total. The page shows the actual `datacontract-cli` errors.
 2. Try `15`, recheck for **PASS**, then select **Reset Sandbox**.
-3. Toggle the POS policy for `pickup_store`: controlled → review, strict → block, availability → discard. `dlt` loads the store rows into the scratch file and the page shows the resulting landing columns. The reviewed policy remains controlled. A sandbox **PASS** proves the landing contracts. Vault history and `commercial_margin` still need a pipeline run.
+3. Toggle the POS policy for `pickup_store`: controlled → review, strict → block, availability → discard. `dlt` loads the store rows into the scratch file and the page shows the resulting landing columns. The reviewed policy remains controlled. A sandbox **PASS** covers the selected landing checks, not rolling freshness, vault history or `commercial_margin`; those require separate verification or a pipeline run.
 
 Digital Commerce's standalone PostgreSQL DDL drift exercise (`make demo`) keeps the `customer_orders` contract for Group Finance and Merchandising & Planning. Its source contract has no `loyalty_tier` field.
 

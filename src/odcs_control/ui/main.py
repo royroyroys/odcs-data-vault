@@ -157,7 +157,7 @@ def _preview(ui: Any) -> None:
 
     refresh_drift: Callable[[], Awaitable[None]] | None = None
     if experiment is not None:
-        role, source, fields = experiment
+        source_role, source, fields = experiment
         outcome: DriftOutcome | None = None
         drift_error: str | None = None
         drift_working = False
@@ -194,7 +194,7 @@ def _preview(ui: Any) -> None:
                         load_source_policy,
                         deepcopy(samples["green"]),
                         choice.value,
-                        role,
+                        source_role,
                         table,
                         field,
                         root,
@@ -219,9 +219,9 @@ def _preview(ui: Any) -> None:
                     policy_names(), value=source.drift_policy, on_change=lambda _: run_drift()
                 )
                 controls.extend((field_choice, choice))
-                ui.label(
-                    f"Sandbox only; reviewed policy stays {source.drift_policy}."
-                ).classes("text-slate-600")
+                ui.label(f"Sandbox only; reviewed policy stays {source.drift_policy}.").classes(
+                    "text-slate-600"
+                )
             drift_view()
 
     result: CommandResult | None = None
@@ -314,7 +314,7 @@ def _preview(ui: Any) -> None:
                     "font-mono text-cyan-800"
                 )
                 ui.label(f"{table.record_source} · {table.drift_policy}")
-                for role, target in (
+                for plan_role, target in (
                     ("Identity", table.dv_hub),
                     ("Related", table.related_hub),
                     ("History", table.dv_satellite),
@@ -323,7 +323,7 @@ def _preview(ui: Any) -> None:
                 ):
                     if target:
                         with ui.row().classes("w-full items-center"):
-                            ui.label(role).classes("w-24 text-slate-600")
+                            ui.label(plan_role).classes("w-24 text-slate-600")
                             ui.label(target).classes("font-mono")
             ui.label(
                 "ODCS defines the tables. Sandbox loads stay in the scratch DuckDB file."

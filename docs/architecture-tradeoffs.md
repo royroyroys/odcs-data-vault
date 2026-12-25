@@ -6,15 +6,15 @@ This note records why the Tally & Twill Group showcase uses Data Vault 2.0 and O
 
 Tally & Twill Group lands four platforms that reuse the same local identifiers. Shopify order `5001` is not Store POS order `5001`. SAP material `1001` is not Salesforce contact `1001`. The Raw Vault hashes each business key with a collision code (`SHOP`, `POS`, `SAP`, `SFDC`) so those keys stay isolated.
 
-A new platform or sister brand can land in its own source-split Satellite without rewriting `commercial_margin`. Landed COGS stay as immutable history: a later SAP snapshot adds a version rather than overwriting the cost Finance already used. That audit trail is the point of the Raw Vault here.
+Source-split Satellites retain source-specific history. In the current model, a later SAP snapshot adds a cost version rather than overwriting the previous one. Adding a platform still requires reviewed contracts, mappings and, where needed, changes to `commercial_margin`. The history supports audit, but the showcase does not enforce immutable storage.
 
 A single-source team, or a smaller estate with one stable key space, may prefer a simpler staging-to-mart pattern. Data Vault 2.0 earns its keep when several systems collide, history must stay reconstructable, and new feeds should not destabilise the Consumer Mart.
 
 ## Why OpenTofu provisions BigQuery Landing tables
 
-On BigQuery, OpenTofu creates Landing datasets and tables from reviewed ODCS-derived `tfvars`. Platform teams own DDL, datasets, and IAM. Ingestion loaders hold append permission only. That split matches regulated separation of duties: a loader cannot invent a Finance table, and a table change stays a reviewed infrastructure change.
+On BigQuery, OpenTofu creates Landing datasets and tables from reviewed ODCS-derived `tfvars`; dlt owns later physical schema evolution. The persistent environment currently grants the ingestion identity project-wide `roles/bigquery.dataEditor`, not append-only access, and the quickstart uses local ADC. Before production, scope permissions and agree on DDL ownership; a stricter separation of duties is a design goal, not an implemented guarantee. See [runtime identities](gcp-deployment.md#development).
 
-DuckDB does not need that split. `dlt` can create the local Landing tables, and the same ODCS file still governs the load. BigQuery SQL compiles from the shared dbt project, but live GCP provisioning, IAM, and runtime behaviour remain environment-specific. DuckDB proves the contracts and models locally; BigQuery still needs its own project, location, and permissions.
+DuckDB does not need that split. `dlt` can create the local Landing tables, and the same ODCS file still governs the load. The local tests exercise the contracts and models on DuckDB. BigQuery SQL compiles from the shared dbt project, but live GCP provisioning, IAM, and runtime behaviour remain unverified and need their own project, location, and permissions.
 
 ## Production scaling: Write-Audit-Publish versus local Landing halt
 

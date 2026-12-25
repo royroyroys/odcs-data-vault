@@ -1,39 +1,33 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Any
 
+from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.application.inspect_run import list_runs
-from odcs_control.application.preview import load_samples
+from odcs_control.application.preview import load_samples, preview_violations
 from odcs_control.application.ui_sandbox import (
+    DriftOutcome,
     check_payloads,
-    load_pos_policy,
-    reset_sandbox,
+    load_source_policy,
     sandbox_database,
 )
+from odcs_control.domain.compile import CompiledContract
 from odcs_control.settings import (
+    SourceBinding,
     contract_locations,
     find_repo_root,
     load_environment,
-    load_policy,
     policy_names,
     showcase_settings,
     validate_repository,
 )
 
-
-def _business_impact(table: str, field: str) -> str | None:
-    return {
-        ("shopify_orders", "financial_status"): (
-            "Why retail cares: an unmapped captured status distorts sales lines, "
-            "so marketing could kill a working promo or overspend on a broken one."
-        ),
-        ("shopify_order_lines", "discount_amount_aud"): (
-            "Why retail cares: an unsplit A$50 voucher on a A$45 tee understates "
-            "promo performance and can send spend to the wrong offer."
-        ),
-    }.get((table, field))
+logger = logging.getLogger(__name__)
 
 
 def _plain_output(output: str) -> str:
@@ -119,8 +113,8 @@ def _preview(ui: Any) -> None:
     ui.label("Would this batch reach the vault?").classes("text-3xl font-semibold")
     ui.label(
         "This page loads the current sample into an isolated DuckDB file and runs the "
-        "reviewed ODCS contracts with datacontract-cli. It never touches "
-        ".artifacts/warehouse.duckdb or saved policy files."
+        "reviewed ODCS contracts with datacontract-cli. It does not use the CLI warehouse "
+        "or change saved policy files."
     ).classes("text-slate-600")
     with ui.grid().classes("w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"):
         for role, source in registry.sources.items():
@@ -135,73 +129,124 @@ def _preview(ui: Any) -> None:
     consumer = registry.consumer
     ui.label(f"{consumer.platform}: {consumer.product_contract.parent.name} · {consumer.owner}")
 
-    for source in registry.sources.values():
-        if source.transport.pattern != "postgres_sql":
-            continue
-        extra = sorted(
-            {
-                field
-                for name in source.feeds.values()
-                for row in samples["green"][name]
-                for field in row
-                if field == "pickup_store"
-            }
+    lock = asyncio.Lock()
+    controls: list[Any] = []
+    experiment: tuple[str, SourceBinding, dict[str, tuple[str, str]]] | None = None
+    columns = {table.name: {column.name for column in table.columns} for table in contract.tables}
+    sources = sorted(
+        registry.sources.items(),
+        key=lambda item: item[1].transport.pattern != "postgres_sql",
+    )
+    for role, source in sources:
+        field_pairs = sorted(
+            (name, field)
+            for name in source.feeds.values()
+            for field in {key for row in samples["green"][name] for key in row} - columns[name]
         )
-        if extra:
-            with ui.column().classes("w-full gap-2"):
-                with ui.row().classes("items-center"):
-                    choice = ui.toggle(
-                        policy_names(),
-                        value=source.drift_policy,
-                        on_change=lambda _event=None: drift.refresh(),
-                    )
-                    ui.label(
-                        f"Sandbox only; reviewed POS policy stays {source.drift_policy}."
-                    ).classes("text-slate-600")
-                ui.label(
-                    "Why retail cares: Store Ops can ship Click & Collect for review "
-                    "without waiting on a warehouse sprint."
-                ).classes("text-sm text-slate-600")
+        if field_pairs:
+            choices = {f"{name}.{field}": (name, field) for name, field in field_pairs}
+            experiment = (role, source, choices)
+            break
 
-                @ui.refreshable
-                def drift(choice=choice, extra=extra) -> None:
-                    outcome = load_pos_policy(
-                        samples["green"],
+    def set_busy(busy: bool) -> None:
+        for control in controls:
+            if busy:
+                control.disable()
+            else:
+                control.enable()
+
+    refresh_drift: Callable[[], Awaitable[None]] | None = None
+    if experiment is not None:
+        role, source, fields = experiment
+        outcome: DriftOutcome | None = None
+        drift_error: str | None = None
+        drift_working = False
+
+        @ui.refreshable
+        def drift_view() -> None:
+            if drift_working:
+                ui.label("Loading drift experiment…")
+            elif drift_error:
+                ui.label(f"Drift experiment failed: {drift_error}").classes("text-red-800")
+            elif outcome is not None:
+                ui.label(f"Last experiment: {outcome.policy} → {outcome.action}")
+                if outcome.columns:
+                    ui.label("Landing columns: " + ", ".join(outcome.columns)).classes(
+                        "font-mono text-sm"
+                    )
+                if outcome.values:
+                    ui.label("Field values: " + ", ".join(outcome.values))
+                ui.label(_plain_output(outcome.detail)).classes(
+                    "text-sm whitespace-pre-wrap "
+                    + ("text-teal-800" if outcome.succeeded else "text-red-800")
+                )
+
+        async def run_drift() -> None:
+            nonlocal outcome, drift_error, drift_working
+            async with lock:
+                set_busy(True)
+                drift_working = True
+                drift_error = None
+                drift_view.refresh()
+                try:
+                    table, field = fields[field_choice.value]
+                    outcome = await asyncio.to_thread(
+                        load_source_policy,
+                        deepcopy(samples["green"]),
                         choice.value,
+                        role,
+                        table,
+                        field,
                         root,
                         database,
                     )
-                    actions = {
-                        name: load_policy(name).drift["added_columns"] for name in policy_names()
-                    }
-                    ui.label(
-                        f"dlt loaded POS extra {', '.join(extra)} under {choice.value} "
-                        f"→ {actions[choice.value]} / {outcome.action}"
-                    )
-                    if outcome.columns:
-                        ui.label("Landing columns: " + ", ".join(outcome.columns)).classes(
-                            "font-mono text-sm"
-                        )
-                    if outcome.pickup_store_values:
-                        ui.label("pickup_store values: " + ", ".join(outcome.pickup_store_values))
-                    ui.label(_plain_output(outcome.detail)).classes(
-                        "text-sm whitespace-pre-wrap "
-                        + ("text-teal-800" if outcome.succeeded else "text-red-800")
-                    )
+                except Exception as exc:
+                    logger.exception("Drift experiment failed")
+                    outcome = None
+                    drift_error = str(exc) or type(exc).__name__
+                finally:
+                    drift_working = False
+                    set_busy(False)
+                    drift_view.refresh()
 
-                drift()
+        refresh_drift = run_drift
+        with ui.column().classes("w-full gap-2"):
+            with ui.row().classes("items-center"):
+                field_choice = ui.select(
+                    list(fields), value=next(iter(fields)), on_change=lambda _: run_drift()
+                )
+                choice = ui.toggle(
+                    policy_names(), value=source.drift_policy, on_change=lambda _: run_drift()
+                )
+                controls.extend((field_choice, choice))
+                ui.label(
+                    f"Sandbox only; reviewed policy stays {source.drift_policy}."
+                ).classes("text-slate-600")
+            drift_view()
+
+    result: CommandResult | None = None
+    check_error: str | None = None
+    checking = False
 
     @ui.refreshable
-    def check() -> None:
+    def check_view() -> None:
+        if checking:
+            ui.label("Loading and checking the sample…")
+            return
+        if check_error:
+            ui.label(f"Sandbox check failed: {check_error}").classes("text-red-800")
+            return
+        if result is None:
+            ui.label("Sandbox check has not run yet.")
+            return
         rows = batches[selector.value]
-        result = check_payloads(rows, root, database)
         with ui.row().classes("items-center").props("aria-live=polite"):
             if result.succeeded:
                 ui.badge("PASS", color="teal-8")
                 ui.label("datacontract-cli accepted this batch").classes("font-semibold")
             else:
                 ui.badge("STOP", color="red-8")
-                ui.label("Fix the highlighted values").classes("font-semibold")
+                ui.label("Inspect the contract output").classes("font-semibold")
             ui.label(" / ".join(f"{name}: {len(data)}" for name, data in rows.items()))
         ui.label(
             "datacontract-cli prints the contract server template. This sandbox "
@@ -211,17 +256,36 @@ def _preview(ui: Any) -> None:
             "text-sm whitespace-pre-wrap font-mono bg-white p-3 w-full"
         )
         if selector.value == "red":
-            ui.label(
-                "Why retail cares: a bad promo export can make marketing kill a working "
-                "offer or overspend on a broken one."
-            ).classes("text-sm text-slate-600")
-            _repair_fields(ui, rows)
-        ui.button("Recheck batch", on_click=check.refresh).props("no-caps unelevated")
+            _repair_fields(ui, contract, rows)
 
-    def reset() -> None:
+    async def run_check() -> None:
+        nonlocal result, check_error, checking
+        async with lock:
+            set_busy(True)
+            checking = True
+            check_error = None
+            check_view.refresh()
+            try:
+                result = await asyncio.to_thread(
+                    check_payloads, deepcopy(batches[selector.value]), root, database
+                )
+            except Exception as exc:
+                logger.exception("Sandbox check failed")
+                result = None
+                check_error = str(exc) or type(exc).__name__
+            finally:
+                checking = False
+                set_busy(False)
+                check_view.refresh()
+
+    async def reset() -> None:
         batches[selector.value] = deepcopy(samples[selector.value])
-        reset_sandbox(database, root)
-        check.refresh()
+        await run_check()
+
+    async def initialise() -> None:
+        if refresh_drift is not None:
+            await refresh_drift()
+        await run_check()
 
     with ui.grid().classes("w-full grid-cols-1 md:grid-cols-2 gap-5"):
         with ui.card().classes("w-full p-5 gap-4").props("flat bordered"):
@@ -229,10 +293,15 @@ def _preview(ui: Any) -> None:
                 selector = ui.toggle(
                     {"green": "Green sample", "red": "Red sample"},
                     value="red",
-                    on_change=check.refresh,
+                    on_change=lambda _: run_check(),
                 ).props("no-caps")
-                ui.button("Reset Sandbox", on_click=reset).props("flat no-caps")
-            check()
+                reset_button = ui.button("Reset Sandbox", on_click=reset).props("flat no-caps")
+                controls.extend((selector, reset_button))
+            check_view()
+            recheck_button = ui.button("Recheck batch", on_click=run_check).props(
+                "no-caps unelevated"
+            )
+            controls.append(recheck_button)
             ui.label(
                 "Checks use the reviewed ODCS YAML files. Edits stay on this page until "
                 "you recheck. The CLI warehouse is not used."
@@ -259,22 +328,26 @@ def _preview(ui: Any) -> None:
             ui.label(
                 "ODCS defines the tables. Sandbox loads stay in the scratch DuckDB file."
             ).classes("text-sm text-slate-600 mt-auto")
+    ui.timer(0.1, initialise, once=True)
 
 
-def _repair_fields(ui: Any, rows: dict[str, list[dict[str, Any]]]) -> None:
-    repairs = (
-        ("shopify_orders", "order_id", 9002, "financial_status"),
-        ("shopify_order_lines", "order_line_id", 901, "discount_amount_aud"),
-    )
-    for table, key, identity, field in repairs:
-        row = next(item for item in rows[table] if item[key] == identity)
-        label = f"{table} ({key}={identity}) / {field}"
-        editor = ui.number if field == "discount_amount_aud" else ui.input
+def _repair_fields(
+    ui: Any, contract: CompiledContract, rows: dict[str, list[dict[str, Any]]]
+) -> None:
+    columns = {
+        (table.name, column.name): column for table in contract.tables for column in table.columns
+    }
+    for issue in preview_violations(contract, rows):
+        column = columns[issue.table, issue.field]
+        row = rows[issue.table][issue.index]
+        label = f"{issue.table} ({issue.key}) / {issue.field}"
         with ui.column().classes("w-full gap-1"):
-            editor(label).bind_value(row, field).props("outlined").classes("w-full")
-            impact = _business_impact(table, field)
-            if impact:
-                ui.label(impact).classes("text-sm text-slate-600")
+            if column.restricted:
+                ui.label(f"{label} (restricted)")
+            else:
+                editor = ui.number if column.logical_type in {"integer", "number"} else ui.input
+                editor(label).bind_value(row, issue.field).props("outlined").classes("w-full")
+            ui.label(f"Expected {issue.expected}").classes("text-red-800")
 
 
 def _session_id(ui: Any) -> str:

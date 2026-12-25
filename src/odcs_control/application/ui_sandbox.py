@@ -11,10 +11,16 @@ from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.adapters.showcase_sources import Payloads
 from odcs_control.application.run_sandbox import _load_append_only
 from odcs_control.application.verify_alignment import verify_raw
-from odcs_control.settings import duckdb_path, find_repo_root, policy_names, showcase_settings
+from odcs_control.domain.compile import compile_contract
+from odcs_control.settings import (
+    duckdb_path,
+    find_repo_root,
+    load_policy,
+    policy_names,
+    showcase_settings,
+)
 
 SANDBOX_DATASET = "odcs_demo"
-POS_TABLES = ("pos_orders", "pos_order_lines")
 
 
 @dataclass(frozen=True)
@@ -23,7 +29,7 @@ class DriftOutcome:
     succeeded: bool
     action: str
     columns: tuple[str, ...]
-    pickup_store_values: tuple[str, ...]
+    values: tuple[str, ...]
     detail: str
 
 
@@ -47,7 +53,9 @@ def reset_sandbox(database: Path, root: Path | None = None) -> None:
     _reject_cli_warehouse(database, root)
     for candidate in (database, Path(f"{database}.wal"), database.with_suffix(".duckdb.wal")):
         candidate.unlink(missing_ok=True)
-    shutil.rmtree(sandbox_pipelines_dir(database), ignore_errors=True)
+    state_dir = sandbox_pipelines_dir(database)
+    if state_dir.exists():
+        shutil.rmtree(state_dir)
 
 
 def check_payloads(
@@ -79,23 +87,41 @@ def check_payloads(
     )
 
 
-def load_pos_policy(
+def load_source_policy(
     payloads: Payloads,
     policy: str,
+    source_role: str,
+    table: str,
+    field: str,
     root: Path | None = None,
     database: Path | None = None,
 ) -> DriftOutcome:
-    """Load Store POS rows with the selected policy and report landing columns."""
+    """Load one source with the selected policy and report an uncontracted field."""
+    from dlt.common.schema.exceptions import DataValidationError
+    from dlt.pipeline.exceptions import PipelineStepFailed
+
     root = root or find_repo_root()
     database = database or sandbox_database(root)
     if policy not in policy_names(root):
         raise ValueError(f"Unknown drift policy: {policy}")
-    reset_sandbox(database, root)
     registry = showcase_settings(root)
-    pos_payloads = {table: payloads[table] for table in POS_TABLES}
+    if source_role not in registry.sources:
+        raise ValueError(f"Unknown source: {source_role}")
+    source = registry.sources[source_role]
+    tables = tuple(source.feeds.values())
+    if table not in tables:
+        raise ValueError(f"{table} is not a feed of {source_role}")
+    contract = compile_contract(source.contract, root=root)
+    declared = {
+        column.name for item in contract.tables if item.name == table for column in item.columns
+    }
+    if field in declared or not any(field in row for row in payloads[table]):
+        raise ValueError(f"{table}.{field} is not an uncontracted sample field")
+    reset_sandbox(database, root)
+    source_payloads = {name: payloads[name] for name in tables}
     try:
         _load_append_only(
-            pos_payloads,
+            source_payloads,
             SANDBOX_DATASET,
             root,
             "duckdb",
@@ -103,57 +129,72 @@ def load_pos_policy(
             database=database,
             pipelines_dir=sandbox_pipelines_dir(database),
             pipeline_name="odcs_ui_sandbox",
-            policy_overrides={table: policy for table in POS_TABLES},
+            policy_overrides={name: policy for name in tables},
         )
-    except Exception as exc:
+    except PipelineStepFailed as exc:
+        cause = exc.__context__
+        if exc.step == "normalize" and cause is not None:
+            cause = cause.__context__
+        if not (
+            isinstance(cause, DataValidationError)
+            and cause.schema_entity == "columns"
+            and cause.contract_mode == "freeze"
+            and cause.table_name in tables
+        ):
+            raise
         return DriftOutcome(
             policy=policy,
             succeeded=False,
             action="block",
             columns=(),
-            pickup_store_values=(),
-            detail=_short_load_error(exc),
+            values=(),
+            detail=_short_load_error(cause, cause.column_name or field),
         )
-    columns, values = _pos_landing(database)
-    landed = "pickup_store" in columns
+    columns, values = _landing_field(database, table, field)
+    landed = field in columns
+    if not landed and load_policy(policy, root).drift["added_columns"] != "discard":
+        raise RuntimeError(
+            f"{table}.{field} was not found in landing after a successful load; "
+            "check dlt identifier normalisation"
+        )
     action = "review" if landed else "discard"
-    detail = (
-        "pickup_store landed for review."
-        if landed
-        else "pickup_store was discarded before landing."
-    )
+    detail = f"{field} landed for review." if landed else f"{field} was discarded before landing."
     return DriftOutcome(
         policy=policy,
         succeeded=True,
         action=action,
         columns=columns,
-        pickup_store_values=values,
+        values=values,
         detail=detail,
     )
 
 
-def _pos_landing(database: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _landing_field(
+    database: Path, table: str, field: str
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
     import duckdb
 
     with duckdb.connect(str(database), read_only=True) as connection:
-        columns = tuple(connection.table(f"{SANDBOX_DATASET}.pos_orders").columns)
-        if "pickup_store" not in columns:
+        columns = tuple(connection.table(f"{SANDBOX_DATASET}.{table}").columns)
+        if field not in columns:
             return columns, ()
+        quoted_field = '"' + field.replace('"', '""') + '"'
+        quoted_table = '"' + table.replace('"', '""') + '"'
         values = tuple(
             str(row[0])
             for row in connection.sql(
-                f"select distinct pickup_store from {SANDBOX_DATASET}.pos_orders "
-                "where pickup_store is not null order by 1"
+                f"select distinct {quoted_field} from {SANDBOX_DATASET}.{quoted_table} "
+                f"where {quoted_field} is not null order by 1"
             ).fetchall()
         )
         return columns, values
 
 
-def _short_load_error(exc: Exception) -> str:
+def _short_load_error(exc: Exception, field: str) -> str:
     text = str(exc)
     for line in text.splitlines():
         stripped = line.strip()
-        if "pickup_store" in stripped or "contract_mode" in stripped:
+        if field in stripped or "contract_mode" in stripped:
             return stripped
     return text.splitlines()[0] if text else type(exc).__name__
 

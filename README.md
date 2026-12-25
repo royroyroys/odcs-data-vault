@@ -39,7 +39,7 @@ Upstream teams rarely warn the data team before a change. The contracts turn tho
 | **`datacontract-cli`** | Automated quality gate that tests landing tables and final marts against the ODCS YAML files. |
 | **dbt 2.0 + DuckDB** | Transforms verified raw data into an auditable **Data Vault 2.0** (history-preserving Hubs, Links, and Satellites) and builds the final `commercial_margin` table. |
 | **NiceGUI** | Local browser dashboard (`http://127.0.0.1:8080`) for interactively breaking, fixing, and testing payloads. |
-| **BigQuery + OpenTofu** *(optional)* | Shows that the same contracts and dbt models can deploy to Google Cloud. Business logic stays in the contracts and dbt project. |
+| **BigQuery + OpenTofu** *(optional)* | Provides a cloud deployment path for the same contracts and dbt models. Live deployment is unverified. |
 
 ---
 
@@ -141,11 +141,11 @@ make ui         # Starts the interactive browser app at http://127.0.0.1:8080
 
 **What to try in the UI:**
 
-1. Switch to **Red sample** and change `captured` → `paid` on order `9002`.
+1. Switch to **Red sample**, change `captured` → `paid` on order `9002`, and recheck.
 2. Notice **STOP** remains, because line `901` still has the unsplit `50` discount on the `A$45` tee. Change it to `15` and recheck.
 3. Toggle the store **drift policy** to see how `controlled`, `strict`, and `availability` handle the unexpected `pickup_store` column (`MEL-014`).
 
-*(`make ui` runs the reviewed ODCS v3.2.0 YAML contracts, `dlt` drift policies, and `datacontract-cli` checks against an isolated scratch DuckDB file. It never reads or writes `.artifacts/warehouse.duckdb` or saved policy files in `config/`. `make preview` stays a fast, non-destructive terminal comparison.)*
+*(`make ui` loads the samples into an isolated scratch DuckDB file and runs the reviewed source contracts' property and quality checks with `datacontract-cli`. It reads the saved policies for the `dlt` drift experiment but does not change them or access the CLI warehouse. It does not check rolling freshness or build the vault and mart. `make preview` stays a fast, non-destructive terminal comparison.)*
 
 ---
 
@@ -164,7 +164,7 @@ Once you have seen the local DuckDB flow, you can swap in real infrastructure. T
 
 ### Option B: Deploy to Google BigQuery (OpenTofu + `dbt --target bigquery`)
 
-Follow the [GCP deployment guide](docs/gcp-deployment.md) to configure ADC, `GCP_PROJECT`, and location. Then run `make setup-gcp`, `make gcp-up`, `make gcp-demo-pass`, `make gcp-demo-fail`, and `make gcp-down`. All dbt models compile offline for BigQuery. Cloud execution is opt-in and may incur GCP charges. BigQuery SQL compiles and validates offline; live GCP provisioning and runs are opt-in and user-verified.
+Follow the [GCP deployment guide](docs/gcp-deployment.md) to configure ADC, `GCP_PROJECT`, and location. Then run `make setup-gcp`, `make gcp-up`, `make gcp-demo-pass`, `make gcp-demo-fail`, and `make gcp-down`. The dbt models compile offline for BigQuery; live deployment and execution remain unverified. Cloud execution is opt-in and may incur GCP charges.
 
 ---
 

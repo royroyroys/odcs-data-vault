@@ -16,6 +16,7 @@ from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.application.preview import load_samples
 from odcs_control.application.ui_sandbox import (
     SANDBOX_DATASET,
+    DriftOutcome,
     check_payloads,
     load_source_policy,
     reset_sandbox,
@@ -357,3 +358,103 @@ def test_sandbox_check_runs_outside_event_loop(monkeypatch: pytest.MonkeyPatch) 
         assert len(worker_thread) == 2
 
     asyncio.run(exercise())
+
+
+def test_drift_experiment_keeps_registered_source_role_after_warehouse_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Element:
+        def __init__(self, value: object = None) -> None:
+            self.value = value
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def classes(self, *_args: object):
+            return self
+
+        def props(self, *_args: object):
+            return self
+
+        def enable(self) -> None:
+            pass
+
+        def disable(self) -> None:
+            pass
+
+        def bind_value(self, *_args: object):
+            return self
+
+    class Refreshable:
+        def __init__(self, function):
+            self.function = function
+
+        def __call__(self) -> None:
+            self.function()
+
+        def refresh(self) -> None:
+            self.function()
+
+    class FakeUI:
+        def __init__(self) -> None:
+            self.callback = None
+            self.labels: list[str] = []
+
+        def refreshable(self, function):
+            return Refreshable(function)
+
+        def timer(self, _interval, callback, *, once):
+            assert once
+            self.callback = callback
+
+        def toggle(self, _options, *, value, on_change):
+            return Element(value)
+
+        def select(self, _options, *, value, on_change):
+            return Element(value)
+
+        def button(self, _label, *, on_click):
+            return Element()
+
+        def label(self, text: object = ""):
+            self.labels.append(str(text))
+            return Element()
+
+        def __getattr__(self, _name):
+            return lambda *args, **kwargs: Element()
+
+    ui = FakeUI()
+    captured: dict[str, object] = {}
+
+    def load_policy(payloads, policy, source_role, table, field, root, database):
+        captured.update(policy=policy, source_role=source_role, table=table, field=field)
+        return DriftOutcome(
+            policy=policy,
+            succeeded=True,
+            action="review",
+            columns=(field,),
+            values=("MEL-014",),
+            detail=f"{field} landed for review.",
+        )
+
+    monkeypatch.setattr(dashboard, "load_source_policy", load_policy)
+    monkeypatch.setattr(
+        dashboard,
+        "check_payloads",
+        lambda *_args, **_kwargs: CommandResult(("datacontract",), 0, "OK"),
+    )
+    dashboard._preview(ui)
+
+    async def exercise() -> None:
+        assert ui.callback is not None
+        await ui.callback()
+
+    asyncio.run(exercise())
+    assert captured["source_role"] == "commerce_pos"
+    assert captured["table"] == "pos_orders"
+    assert captured["field"] == "pickup_store"
+    assert "Drift experiment failed: Unknown source: Relationship" not in ui.labels
+    assert "Last experiment: controlled → review" in ui.labels

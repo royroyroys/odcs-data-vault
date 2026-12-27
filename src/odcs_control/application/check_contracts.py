@@ -6,6 +6,8 @@ from odcs_control.adapters.datacontract_adapter import CommandResult, DataContra
 from odcs_control.domain.ingestion import ContractSemanticError, parse_odcs_contract
 from odcs_control.settings import ContractLocation, contract_locations, find_repo_root
 
+CATALOG_DIR = Path(".artifacts/contract-catalog")
+
 
 def lint_contracts(
     contract_name: str | None = None, root: Path | None = None
@@ -39,7 +41,7 @@ def export_contracts_html(root: Path | None = None) -> list[CommandResult]:
     """Export every registered contract to a static HTML catalogue under .artifacts/."""
     root = root or find_repo_root()
     adapter = DataContractAdapter()
-    catalog_dir = root / ".artifacts" / "contract-catalog"
+    catalog_dir = root / CATALOG_DIR
     return [
         adapter.export_html(contract, catalog_dir / f"{name}.html")
         for name, contract in contract_locations(root).items()

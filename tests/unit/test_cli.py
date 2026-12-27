@@ -3,6 +3,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
+import pytest
+
+from odcs_control import __version__
 from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.cli.main import main
 
@@ -58,6 +61,83 @@ def test_json_output() -> None:
     exit_code, output, _ = invoke("--format", "json", "config", "validate")
     assert exit_code == 0, output
     assert json.loads(output)["pipelines"] == ["retail_postgres"]
+
+
+@pytest.mark.parametrize(
+    ("pipeline", "failure", "expected"),
+    [
+        ((), None, ["raw", "products"]),
+        ((), "raw", ["raw"]),
+        (("retail_postgres",), None, ["source", "raw", "products"]),
+        (("retail_postgres",), "raw", ["source", "raw"]),
+    ],
+)
+def test_verify_all_json_reports_only_executed_stages(
+    pipeline: tuple[str, ...], failure: str | None, expected: list[str]
+) -> None:
+    def result(stage: str) -> CommandResult:
+        return CommandResult(("test", stage), 1 if stage == failure else 0, stage)
+
+    with (
+        patch(
+            "odcs_control.application.verify_alignment.verify_source", return_value=result("source")
+        ),
+        patch("odcs_control.application.verify_alignment.verify_raw", return_value=result("raw")),
+        patch(
+            "odcs_control.application.verify_alignment.verify_products",
+            return_value=result("products"),
+        ) as products,
+    ):
+        code, output, _ = invoke("--format", "json", "verify", "all", *pipeline)
+
+    assert code == (4 if failure else 0)
+    results = json.loads(output)["results"]
+    assert [item["output"] for item in results] == expected
+    assert results[-1]["returncode"] == (1 if failure else 0)
+    assert products.called == ("products" in expected)
+
+
+def test_lint_json_distinguishes_all_contracts_from_a_named_contract() -> None:
+    first = CommandResult(("lint", "one"), 0, "ok")
+    second = CommandResult(("lint", "two"), 1, "invalid")
+    with patch(
+        "odcs_control.application.check_contracts.lint_contracts",
+        side_effect=[[first, second], [first]],
+    ):
+        code, output, _ = invoke("--format", "json", "contracts", "lint")
+        assert code == 4
+        assert [item["output"] for item in json.loads(output)["results"]] == ["ok", "invalid"]
+        code, output, _ = invoke("--format", "json", "contracts", "lint", "--contract", "one")
+        assert code == 0
+        assert json.loads(output) == {"command": ["lint", "one"], "returncode": 0, "output": "ok"}
+
+
+def test_export_json_includes_catalogue_only_on_success_and_preserves_text() -> None:
+    ok = CommandResult(("export",), 0, "done")
+    error = CommandResult(("export",), 1, "failed")
+    with patch(
+        "odcs_control.application.check_contracts.export_contracts_html",
+        side_effect=[[ok], [ok, error], [ok]],
+    ):
+        code, output, _ = invoke("--format", "json", "contracts", "export-html")
+        assert code == 0
+        assert json.loads(output) == {
+            "results": [{"command": ["export"], "returncode": 0, "output": "done"}],
+            "catalog_dir": ".artifacts/contract-catalog",
+        }
+        code, output, _ = invoke("--format", "json", "contracts", "export-html")
+        assert code == 4
+        report = json.loads(output)
+        assert "catalog_dir" not in report
+        assert [item["output"] for item in report["results"]] == ["done", "failed"]
+        code, output, _ = invoke("contracts", "export-html")
+        assert code == 0
+        assert output == "done\nHTML catalogue written to .artifacts/contract-catalog/\n"
+
+
+def test_version_respects_output_format() -> None:
+    assert json.loads(invoke("--format", "json", "version")[1]) == {"version": __version__}
+    assert invoke("version") == (0, f"{__version__}\n", "")
 
 
 def test_unknown_contract_is_a_controlled_error() -> None:

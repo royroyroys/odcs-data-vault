@@ -5,7 +5,7 @@
 - Make the smallest change that satisfies the request; avoid drive-by refactors and duplicate implementations.
 - Reuse existing configuration, domain models, helpers and tests before adding new ones.
 - Keep public CLI, contract and generated-artefact behaviour stable unless the request explicitly changes it.
-- Keep generated files, credentials and local lockfiles out of commits unless explicitly requested.
+- Keep generated files, credentials and local lockfiles out of commits unless explicitly requested, except dbt models, sources and tests compiled from reviewed contracts.
 
 ## Code standards
 

@@ -45,6 +45,12 @@ If the selected file is disposable, close any DuckDB sessions, then use `make de
 
 The showcase prints stage results to the terminal. For structured evidence on the **next load**, use `uv run --extra pipeline odcs-control --format json sandbox run sample_data/green` after compiling contracts. Unlike `verify`, this command appends a batch. Keep local evidence and credentials out of commits.
 
+## Read CLI results as JSON
+
+Use `uv run odcs-control --format json verify all --target duckdb` to check an existing warehouse. Parse stdout once, even when a contract fails (exit code `4`). `verify all`, `contracts lint` without `--contract`, and `contracts export-html` return one object with a `results` array in execution order. Each entry contains `command`, `returncode` and `output`. Verification stops at the first failure, so the array contains only the stages that ran, even if there is just one.
+
+Single checks such as `verify raw` and `contracts lint --contract retail_source` return the result object directly. A successful HTML export also includes `"catalog_dir": ".artifacts/contract-catalog"` alongside `results`. The `version` command returns an object with a `version` string.
+
 ## Separate PostgreSQL checkout pipeline
 
 `make demo` runs `retail_postgres` and writes `run.json`, `stages.json`, and, on failure, `error.txt` under `.artifacts/runs/<pipeline-run-id>/`. The drift scan has its own ID. `uv run --extra pipeline odcs-control drift scan retail_postgres` returns `0` for no changes, `3` for changes without a block, and `4` for blocked drift. Blocked drift stops the coordinated pipeline before ingestion.

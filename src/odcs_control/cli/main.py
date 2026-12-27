@@ -6,11 +6,14 @@ import os
 import shutil
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from odcs_control import __version__
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from odcs_control.adapters.datacontract_adapter import CommandResult
 
 
@@ -21,30 +24,32 @@ def _emit(args: argparse.Namespace, content: Any) -> None:
         print(json.dumps(content, indent=2, default=str))
 
 
-def _emit_result(args: argparse.Namespace, result: CommandResult) -> None:
+def _finish_result(
+    args: argparse.Namespace, result: CommandResult, *, failure_code: int = 4
+) -> int:
+    _emit(args, asdict(result) if args.output_format == "json" else result.output)
+    return 0 if result.succeeded else failure_code
+
+
+def _finish_results(
+    args: argparse.Namespace, results: Sequence[CommandResult], *, catalog_dir: Path | None = None
+) -> int:
+    failed = any(not result.succeeded for result in results)
     if args.output_format == "json":
-        _emit(
-            args,
-            {
-                "command": result.command,
-                "returncode": result.returncode,
-                "output": result.output,
-            },
-        )
+        report: dict[str, Any] = {"results": [asdict(result) for result in results]}
+        if catalog_dir is not None and not failed:
+            report["catalog_dir"] = catalog_dir.as_posix()
+        _emit(args, report)
     else:
-        print(result.output)
-
-
-def _finish_results(args: argparse.Namespace, results: Sequence[CommandResult]) -> int:
-    failed = False
-    for result in results:
-        _emit_result(args, result)
-        failed = failed or not result.succeeded
+        for result in results:
+            print(result.output)
+        if catalog_dir is not None and not failed:
+            print(f"HTML catalogue written to {catalog_dir.as_posix()}/")
     return 4 if failed else 0
 
 
 def _version(args: argparse.Namespace) -> int:
-    print(__version__)
+    _emit(args, {"version": __version__} if args.output_format == "json" else __version__)
     return 0
 
 
@@ -94,6 +99,7 @@ def _config_show(args: argparse.Namespace) -> int:
 
 def _contracts(args: argparse.Namespace) -> int:
     from odcs_control.application.check_contracts import (
+        CATALOG_DIR,
         compare_contract,
         export_contracts_html,
         lint_contracts,
@@ -101,28 +107,25 @@ def _contracts(args: argparse.Namespace) -> int:
     )
 
     if args.action == "export-html":
-        results = export_contracts_html()
-        for result in results:
-            _emit_result(args, result)
-        failed = any(not result.succeeded for result in results)
-        if not failed:
-            print("HTML catalogue written to .artifacts/contract-catalog/")
-        return 4 if failed else 0
+        return _finish_results(args, export_contracts_html(), catalog_dir=CATALOG_DIR)
 
     if args.action == "compile":
         from odcs_control.application.compile_contracts import compile_showcase
 
-        result = compile_showcase(check=args.check)
-        _emit(args, result)
-        return 4 if args.check and result["stale"] else 0
+        compiled = compile_showcase(check=args.check)
+        _emit(args, compiled)
+        return 4 if args.check and compiled["stale"] else 0
 
     if args.action == "lint":
         results = lint_contracts(args.contract)
+        if not args.contract:
+            return _finish_results(args, results)
+        (result,) = results
     elif args.action == "test":
-        results = [test_contract(args.contract, args.server, args.checks)]
+        result = test_contract(args.contract, args.server, args.checks)
     else:
-        results = [compare_contract(args.contract, args.against, args.action == "breaking")]
-    return _finish_results(args, results)
+        result = compare_contract(args.contract, args.against, args.action == "breaking")
+    return _finish_result(args, result)
 
 
 def _drift(args: argparse.Namespace) -> int:
@@ -170,8 +173,7 @@ def _transform(args: argparse.Namespace) -> int:
     result = run_transformation(
         args.pipeline, compile_only=args.action == "compile", target=args.target
     )
-    _emit_result(args, result)
-    return 0 if result.succeeded else 5
+    return _finish_result(args, result, failure_code=5)
 
 
 def _verify(args: argparse.Namespace) -> int:
@@ -189,7 +191,10 @@ def _verify(args: argparse.Namespace) -> int:
             break
         if args.action in (action, "all"):
             results.append(verify(args.pipeline, args.target))
-    return _finish_results(args, results)
+    if args.action == "all":
+        return _finish_results(args, results)
+    (result,) = results
+    return _finish_result(args, result)
 
 
 def _scenarios(args: argparse.Namespace) -> int:
@@ -266,8 +271,6 @@ def _sandbox(args: argparse.Namespace) -> int:
 
 
 def _preview(args: argparse.Namespace) -> int:
-    from dataclasses import asdict
-
     from odcs_control.application.preview import load_samples, preview_violations
     from odcs_control.settings import showcase_settings
 

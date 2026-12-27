@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from odcs_control import __version__
@@ -22,29 +23,32 @@ def _emit(args: argparse.Namespace, content: Any) -> None:
 
 
 def _emit_result(args: argparse.Namespace, result: CommandResult) -> None:
-    if args.output_format == "json":
-        _emit(
-            args,
-            {
-                "command": result.command,
-                "returncode": result.returncode,
-                "output": result.output,
-            },
-        )
+    _emit(args, asdict(result) if args.output_format == "json" else result.output)
+
+
+def _finish_results(
+    args: argparse.Namespace,
+    results: Sequence[CommandResult],
+    *,
+    batch: bool,
+    catalogue_path: str | None = None,
+) -> int:
+    failed = any(not result.succeeded for result in results)
+    if batch and args.output_format == "json":
+        document: dict[str, Any] = {"results": [asdict(result) for result in results]}
+        if catalogue_path and not failed:
+            document["catalogue_path"] = catalogue_path
+        _emit(args, document)
     else:
-        print(result.output)
-
-
-def _finish_results(args: argparse.Namespace, results: Sequence[CommandResult]) -> int:
-    failed = False
-    for result in results:
-        _emit_result(args, result)
-        failed = failed or not result.succeeded
+        for result in results:
+            _emit_result(args, result)
+        if catalogue_path and not failed:
+            print(f"HTML catalogue written to {catalogue_path}")
     return 4 if failed else 0
 
 
 def _version(args: argparse.Namespace) -> int:
-    print(__version__)
+    _emit(args, {"version": __version__} if args.output_format == "json" else __version__)
     return 0
 
 
@@ -101,13 +105,9 @@ def _contracts(args: argparse.Namespace) -> int:
     )
 
     if args.action == "export-html":
-        results = export_contracts_html()
-        for result in results:
-            _emit_result(args, result)
-        failed = any(not result.succeeded for result in results)
-        if not failed:
-            print("HTML catalogue written to .artifacts/contract-catalog/")
-        return 4 if failed else 0
+        return _finish_results(
+            args, export_contracts_html(), batch=True, catalogue_path=".artifacts/contract-catalog/"
+        )
 
     if args.action == "compile":
         from odcs_control.application.compile_contracts import compile_showcase
@@ -122,7 +122,7 @@ def _contracts(args: argparse.Namespace) -> int:
         results = [test_contract(args.contract, args.server, args.checks)]
     else:
         results = [compare_contract(args.contract, args.against, args.action == "breaking")]
-    return _finish_results(args, results)
+    return _finish_results(args, results, batch=args.action == "lint" and not args.contract)
 
 
 def _drift(args: argparse.Namespace) -> int:
@@ -189,7 +189,7 @@ def _verify(args: argparse.Namespace) -> int:
             break
         if args.action in (action, "all"):
             results.append(verify(args.pipeline, args.target))
-    return _finish_results(args, results)
+    return _finish_results(args, results, batch=args.action == "all")
 
 
 def _scenarios(args: argparse.Namespace) -> int:
@@ -266,8 +266,6 @@ def _sandbox(args: argparse.Namespace) -> int:
 
 
 def _preview(args: argparse.Namespace) -> int:
-    from dataclasses import asdict
-
     from odcs_control.application.preview import load_samples, preview_violations
     from odcs_control.settings import showcase_settings
 

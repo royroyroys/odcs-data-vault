@@ -13,6 +13,14 @@ uv run odcs-control verify all --target duckdb
 
 `verify all` checks the four landing agreements first. It checks `commercial_margin` only if landing passes. Use `verify raw` or `verify products` to diagnose one side. A passing product check confirms the current mart. It does not prove that the latest batch reached that mart. The dated samples check properties and quality. They do not check rolling freshness.
 
+## Read check results as JSON
+
+Put `--format json` before the command, as in `odcs-control --format json verify all`. Read stdout as one JSON document.
+
+- `verify all`, `contracts lint` without `--contract`, and `contracts export-html` return an object with a `results` array in execution order. Each entry has `command` (an argument array), `returncode` and `output`. A successful export also sets the top-level `catalogue_path` to `.artifacts/contract-catalog/`.
+- A failed check gives exit code `4`. `verify all` stops at that check and includes it in `results`, even when it is the only entry.
+- Single checks such as `verify raw` and `contracts lint --contract NAME` return `command`, `returncode` and `output` at the top level. `version` returns an object with a `version` string.
+
 ## Diagnose a failed run
 
 | Last stage | What happened | What to do |

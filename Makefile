@@ -11,12 +11,21 @@ export RUNTIME__LOG_LEVEL := WARNING
 export DBT_SEND_ANONYMOUS_USAGE_STATS := false
 QUICKSTART = TF_VAR_project_id="$(GCP_PROJECT)" TF_VAR_region="$(GCP_LOCATION)" $(TOFU) -chdir=terraform/examples/quickstart
 
-.PHONY: help setup source-up source-down source-reset check test test-integration preview demo ui \
+.PHONY: help setup source-up source-down source-reset check test test-integration preview demo ui inspect demo-quarantine \
 	setup-gcp gcp-up gcp-down gcp-demo-pass gcp-demo-fail demo-pass demo-postgres demo-fail demo-reset docs-export \
 	infra-bootstrap infra-init infra-plan infra-apply infra-destroy
 
-help: ## Show available targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-22s %s\n", $$1, $$2}'
+help:
+	@awk -F ':.*## ' 'function group(title, targets,    n,i,names) { \
+		print title; n = split(targets, names, " "); \
+		for (i = 1; i <= n; i++) printf "  %-20s %s\n", names[i], help[names[i]]; print "" \
+	} /^[a-zA-Z_-]+:.*## / { help[$$1] = $$2 } END { \
+		group("Start Here (Play Locally)", "setup demo-pass inspect demo-fail demo-quarantine ui demo-reset"); \
+		group("Docs & Verification", "preview docs-export test check test-integration"); \
+		group("Optional Infrastructure (Docker Postgres & GCP BigQuery)", \
+			"source-up demo-postgres demo source-down setup-gcp gcp-up gcp-demo-pass gcp-demo-fail gcp-down"); \
+		group("Maintenance", "source-reset infra-bootstrap infra-init infra-plan infra-apply infra-destroy"); \
+	}' $(MAKEFILE_LIST)
 
 setup: ## Install local Python, contract and Apache-2.0 dbt tools
 	uv sync --extra pipeline --extra ui
@@ -64,10 +73,10 @@ test-integration: ## Run tests against the local PostgreSQL fixture
 preview: ## Compare sample batches and see the vault plan without Docker or GCP
 	@$(UV_RUN) --no-dev odcs-control sandbox preview
 
-demo: ## Run the complete pipeline against the selected environment
+demo: ## Standalone PostgreSQL DDL exercise: build customer_orders
 	$(UV_RUN) --extra pipeline odcs-control --env $(ENV) pipeline run retail_postgres --policy $(POLICY)
 
-ui: ## Try the interactive preview and inspect local runs at http://127.0.0.1:8080
+ui: ## Repair a batch and try drift policies at http://127.0.0.1:8080
 	$(UV_RUN) --no-dev --extra ui odcs-control --env $(ENV) ui serve --port 8080
 
 gcp-up: ## Compile contracts and provision the optional BigQuery sandbox using ADC
@@ -81,15 +90,21 @@ gcp-down: ## Destroy the sandbox GCP environment
 docs-export: ## Export all contracts as a static HTML catalogue under .artifacts/
 	$(UV_RUN) odcs-control contracts export-html
 
-demo-pass: ## Exercise all transports with the zero-Docker POS snapshot on DuckDB
+demo-pass: ## Load six feeds, check Landing and build the margin Consumer Mart
 	$(UV_RUN) odcs-control contracts compile
 	$(UV_RUN) --extra pipeline odcs-control sandbox run sample_data/green
+
+inspect: ## Read Landing counts, drift evidence and margin totals without SQL
+	@$(UV_RUN) --extra pipeline odcs-control sandbox inspect
+
+demo-quarantine: ## Build an isolated mart with a missing cost (expected non-zero)
+	@$(UV_RUN) --extra pipeline odcs-control sandbox quarantine
 
 demo-postgres: ## Use local PostgreSQL for the store feeds alongside REST, CSV and NDJSON
 	$(UV_RUN) odcs-control contracts compile
 	$(UV_RUN) --extra pipeline odcs-control sandbox run sample_data/green --postgres
 
-demo-fail: ## Append invalid samples and exit non-zero before dbt
+demo-fail: ## Reject an invalid batch before dbt (expected non-zero)
 	$(UV_RUN) --extra pipeline odcs-control sandbox run sample_data/red
 
 demo-reset: ## Delete only the local DuckDB database and its write-ahead log

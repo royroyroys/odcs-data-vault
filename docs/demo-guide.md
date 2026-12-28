@@ -14,9 +14,10 @@ export PATH="$(uv tool dir --bin):$PATH"  # For direct CLI calls outside Make
 export RUNTIME__DLTHUB_TELEMETRY=false DBT_SEND_ANONYMOUS_USAGE_STATS=false
 export RUNTIME__LOG_LEVEL=WARNING
 make demo-pass
+make inspect
 ```
 
-The default file is `.artifacts/warehouse.duckdb`. To keep this walkthrough separate from other experiments, export `DUCKDB_PATH` **before** the first load and keep it set in the same shell. Run the red batch last: the landing gate checks every batch that is still in the file.
+To keep this walkthrough separate from other experiments, [choose a local file](operations.md#choose-a-local-file) before the first load. Run the red batch last: the Landing gate checks every batch that is still in the file.
 
 ### Monday: reconcile margin
 
@@ -24,51 +25,21 @@ These channel and loyalty totals show true merchandise margin, which is the figu
 
 | Export | What to look for |
 | --- | --- |
-| [Shopify headers](../sample_data/green/shopify_orders.json) and [lines](../sample_data/green/shopify_order_lines.json) | A temporary `127.0.0.1` server serves `/api/v1/orders?page=1` and `/api/v1/order_lines?page=1`. Two rows per page force the client to fetch two header pages and three line pages. `agency_checkout_extension` lands in the raw table and stays out of staging. |
+| [Shopify headers](../sample_data/green/shopify_orders.json) and [lines](../sample_data/green/shopify_order_lines.json) | A temporary `127.0.0.1` server serves `/api/v1/orders?page=1` and `/api/v1/order_lines?page=1`. Two rows per page force the client to fetch two header pages and three line pages. `agency_checkout_extension` stays in Landing. |
 | [Store headers](../sample_data/green/pos_orders.json) and [lines](../sample_data/green/pos_order_lines.json) | The default run uses the JSON snapshot. `make demo-postgres` reads the [same records](../fixtures/postgres/004_pos.sql) in a read-only PostgreSQL transaction. Store order `5001` is a different order from online order `5001`. Extra `pickup_store` values such as `MEL-014` land under `controlled` and stay out of staging. |
 | [SAP material costs](../sample_data/green/sap_material_cogs.csv) | The CSV drop combines MARA/MARD/MBEW-style fields and uses a strict schema. Material `000000000000104829` is SKU `104829`. Melbourne and Sydney costs differ, so joining on SKU alone would double-count sales. |
-| [Salesforce contacts](../sample_data/green/salesforce_customers.ndjson) | Each NDJSON line is a contact. The availability policy discards `campaign_scratch` and the unapproved `customer_mobile` number (`+61412345678`) before landing, so that personal field never becomes a DuckDB column. The contact itself still lands. Restricted email digests never enter the mart. |
+| [Salesforce contacts](../sample_data/green/salesforce_customers.ndjson) | Each NDJSON line is a contact. The availability policy discards `campaign_scratch` and the unapproved `customer_mobile` before Landing, so that personal field never becomes a DuckDB column. The contact itself still lands. Restricted email digests never enter the mart. |
 
 Data Platform checks every export with `datacontract test` before dbt runs. These dated samples check properties and quality. They do not check rolling freshness. `uv run odcs-control verify all --target duckdb` repeats both gates without appending records.
 
-Captured DuckDB output after compilation:
+`make inspect` reads all six counts, both drift outcomes and the four eligible lines without running SQL yourself. On a fresh run expect **19 Landing rows**, `pickup_store` present and `customer_mobile` absent. Check the channel and loyalty breakdown against these lines:
 
-```text
-$ make demo-pass
-...
-Transports: commerce_online=rest_api, commerce_pos=json_fallback, erp=csv_batch, crm=ndjson_export
-dlt appended shopify_orders, shopify_order_lines, pos_orders, pos_order_lines, sap_material_cogs, salesforce_customers to duckdb:odcs_demo
-contract_test: PASS
-Verified: shopify_orders, pos_orders, sap_material_cogs, salesforce_customers
-dbt_build: PASS
-Summary: 83 total | 83 success
-product_contract: PASS
-🟢 Data contract is valid. Ran 43 checks. Took 0.537447 seconds.
-```
-
-The 83 dbt results cover the models and tests for this showcase. The 19 landing rows and four eligible margin lines (`A$300.00` net sales, `A$157.50` gross margin) are a compact 4-order test slice you can verify by eye. Run this from the same shell to reconcile the mart. The connection closes before the next load. If you changed `DATASET_PREFIX`, replace `odcs_demo` in the SQL examples.
-
-```bash
-uv run --extra pipeline python - <<'PY'
-import os
-import duckdb
-
-path = os.getenv("DUCKDB_PATH", ".artifacts/warehouse.duckdb")
-with duckdb.connect(path, read_only=True) as db:
-    db.sql("""
-        SELECT channel, loyalty_tier, COUNT(*) AS lines,
-               SUM(net_merchandise_sales_ex_gst) AS sales, SUM(gross_margin_aud) AS margin
-        FROM odcs_demo_information_marts.commercial_margin
-        GROUP BY channel, loyalty_tier ORDER BY channel, loyalty_tier
-    """).show()
-PY
-```
-
-| Channel | Cohort | Lines | Sales (AUD) | Margin (AUD) |
-| --- | --- | ---: | ---: | ---: |
-| online | Gold | 2 | 200.00 | 110.00 |
-| pos | Gold | 1 | 50.00 | 30.00 |
-| pos | Silver | 1 | 50.00 | 17.50 |
+| Channel | Order lines | Net sales | Gross margin |
+| --- | --- | ---: | ---: |
+| Online | `101`, `102` | A$200.00 | A$110.00 |
+| Store | `104` | A$50.00 | A$17.50 |
+| Store | `105` | A$50.00 | A$30.00 |
+| **Total** | **4** | **A$300.00** | **A$157.50** |
 
 Online order `5001` has a gross total of A$280. Remove A$10 shipping, an A$50 gift card, and A$20 GST, and A$200 merchandise sales remain. The [mart](../dbt/models/marts/commercial_margin.sql) uses the source's net amount after discounts and refunds, then subtracts landed unit cost times retained quantity. Cancelled, pending, and fully refunded orders stay out of the table. Use `gross_margin_aud` for merchandise margin at **current** cost and cohort. That figure is merchandise margin, and statutory net profit is a different measure. `net_margin_aud` is a deprecated alias. Count distinct `order_hk`, because local order numbers can repeat across channels.
 
@@ -81,73 +52,42 @@ Now change one loyalty tier in a temporary copy. Leave the reviewed samples unto
 ```bash
 batch=$(mktemp -d)
 cp sample_data/green/* "$batch/"
-sed 's/"Silver"/"Platinum"/' sample_data/green/salesforce_customers.ndjson > "$batch/salesforce_customers.ndjson"
+sed '1s/"loyalty_tier": "[^"]*"/"loyalty_tier": "Platinum"/' sample_data/green/salesforce_customers.ndjson > "$batch/salesforce_customers.ndjson"
 uv run --extra pipeline odcs-control sandbox run "$batch"
+make inspect
 ```
 
-Three systems use customer number `1001`. The [same-as Link](../dbt/models/raw_vault/lnk_customer_same_as.sql) connects `SFDC:1001` to `SHOP:1002` and `POS:1001` through explicit references. `SHOP:1001` belongs to a different contact. Run this SQL in DuckDB, or substitute it into `db.sql(...)` above:
+Three systems use customer number `1001`. The [same-as Link](../dbt/models/raw_vault/lnk_customer_same_as.sql) connects `SFDC:1001` to `SHOP:1002` and `POS:1001` through explicit references. `SHOP:1001` belongs to a different contact.
 
-```sql
-SELECT h.customer_bk, s.shopify_customer_ref, s.pos_customer_ref, s.loyalty_tier, s._load_dts
-FROM odcs_demo_raw_vault.hub_customer AS h
-JOIN odcs_demo_raw_vault.sat_customer_salesforce AS s USING (customer_hk)
-WHERE h._record_source = 'SFDC' AND h.customer_bk = '1001'
-ORDER BY s._load_id;
-```
-
-Expect `Silver`, then `Platinum`. Only the CRM Satellite grows, from two rows to three. Line `104` moves cohort, and total margin stays the same. `_load_dts` records processing time. Replaying the original green batch now records a return to `Silver`.
+Look for `Platinum` on line `104` and unchanged total margin. In the Raw Vault only the CRM Satellite grows, from two rows to three. The [integration test](../tests/integration/test_duckdb.py) checks that history. Replaying the original green batch now records a return to the previous tier.
 
 ### Thursday: a seasonal SKU has no cost
 
-Catching an uncosted seasonal SKU here stops buyers from misreading margin and reordering a low-profit style. The [integration test](../tests/integration/test_duckdb.py) gives line `101` a SKU with no matching cost. Reproduce it in a separate database so the main walkthrough stays trusted:
+Give line `101` a seasonal SKU with no SAP cost, without editing a fixture or affecting Monday's warehouse:
 
 ```bash
-seasonal=$(mktemp -d)
-cp sample_data/green/* "$seasonal/"
-uv run python - "$seasonal/shopify_order_lines.json" <<'PY'
-import json, sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-lines = json.loads(path.read_text())
-next(line for line in lines if line["order_line_id"] == 101)["sku"] = "SEASONAL-NEW"
-path.write_text(json.dumps(lines))
-PY
-DUCKDB_PATH="$seasonal/warehouse.duckdb" uv run --extra pipeline odcs-control sandbox run "$seasonal"
+make demo-quarantine
 ```
 
-Landing passes. A left join keeps the line, with null cost and margin. That missing SAP landed cost is the failure: publishing the line would treat cost as zero and falsely inflate Gross Margin. The [product agreement](../contracts/products/commercial_margin/contract.odcs.yaml) fails, the CLI exits 4, and the run reports **QUARANTINED (untrusted)**. That is a publication decision. The table stays in the warehouse, and consumers should treat it as unpublished. Correct the mapping or supply an approved cost snapshot, then rerun both gates.
+Each run starts with a clean `.artifacts/quarantine_demo.duckdb`. Landing passes. dbt keeps `SEASONAL-NEW` through a left join, with null cost and margin. The [product agreement](../contracts/products/commercial_margin/contract.odcs.yaml) rejects the missing `landed_unit_cogs_aud`. The CLI exits 4 and reports **QUARANTINED (untrusted)**. The table stays in the isolated file; do not publish it or assume a zero cost. In a real feed, correct the mapping or supply an approved cost snapshot, then rerun both gates.
 
 ### Friday: an unsplit order voucher
 
-Blocking the bad promo export keeps peak trading and Click & Collect moving without rewriting Monday's sales lines. Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.json) stamps the `A$50.00` `WINTER50` order promo onto a `A$45.00` tee, which leaves a `-A$5.00` net instead of prorating the voucher. The valid repair is `15.00`, the tee's prorated share. [Order 9002](../sample_data/red/shopify_orders.json) has `captured`, an unmapped payment-gateway synonym. The valid repair remains `paid`. Captured output:
+Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.json) applies the A$50 `WINTER50` order voucher to an A$45 tee, leaving a negative A$5 net amount. The tee's prorated share is A$15. [Order 9002](../sample_data/red/shopify_orders.json) has `captured`, an unmapped payment-gateway synonym for `paid`.
 
-```text
-$ make demo-fail
-...
-contract_test: FAIL
-🔴 Data contract is invalid, found the following errors:
-1) shopify_orders.financial_status Check that field financial_status only 
-contains enum values ['paid', 'partially_refunded', 'refunded', 'pending']: 
-Actual invalid_count(financial_status) was 1, expected = 0
-2) shopify_order_lines Line discount cannot exceed gross line total (catches 
-unsplit order-level vouchers).: Actual custom_sql(shopify_order_lines) was 1, 
-expected = 0
-Contract test failed; dbt was not executed.
-make: *** [Makefile:93: demo-fail] Error 4
-```
+The CLI exits 4 and Make returns non-zero. Run `make inspect`: all 13 rejected rows remain in Landing for triage. dbt did not run, so the Raw Vault and Consumer Mart still reflect the last successful build. [Recover from the failed run](operations.md#recover-without-losing-evidence) before loading another green batch.
 
-The CLI exits 4 and Make returns non-zero. All 13 rows from the red batch remain in landing for triage. The vault and mart still reflect the last successful build. [Inspect or reset the failed run](operations.md) before starting another demonstration.
-
-## 2. PostgreSQL drift scenarios & NiceGUI
+## Browser playground
 
 `make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL. `make preview` writes nothing. `make ui` loads the current sample into an isolated scratch DuckDB file and runs the reviewed source contracts' property and quality checks with `datacontract-cli`. It reads the saved policies for the drift experiment but does not change them or access the CLI warehouse. Rolling freshness is not checked against the dated samples.
 
-Sandbox checks run in the background. The editable fields come from supported preview rules in the contracts; inspect the full contract output for checks that do not have an editor.
+Sandbox checks run in the background. Expand **Inspect Contract YAML** for Shopify Plus or Store POS to compare the enum, voucher SQL and `ingestion.driftPolicy` with the live results. The editable fields come from supported preview rules; inspect the full contract output for checks that do not have an editor.
 
-1. Select **Red sample**. Correct `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the `A$45` line total. The page shows the actual `datacontract-cli` errors.
-2. Try `15`, recheck for **PASS**, then select **Reset Sandbox**.
-3. Toggle the POS policy for `pickup_store`: controlled → review, strict → block, availability → discard. `dlt` loads the store rows into the scratch file and the page shows the resulting landing columns. The reviewed policy remains controlled. A sandbox **PASS** covers the selected landing checks, not rolling freshness, vault history or `commercial_margin`; those require separate verification or a pipeline run.
+1. On **Red sample**, change order `9002` from `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the A$45 line total.
+2. Change line `901` to `15`, recheck for **PASS**, then select **Reset Sandbox** to restore the sample.
+3. Toggle the POS policy for `pickup_store` (`MEL-014`): controlled → review, strict → block, availability → discard. `dlt` loads store rows from the green sample and the page shows the resulting Landing columns. The reviewed policy remains controlled. A sandbox **PASS** does not check Raw Vault history or `commercial_margin`.
+
+## 2. PostgreSQL drift scenarios
 
 Digital Commerce's standalone PostgreSQL DDL drift exercise (`make demo`) keeps the `customer_orders` contract for Group Finance and Merchandising & Planning. Its source contract has no `loyalty_tier` field.
 
@@ -205,4 +145,4 @@ The [deployment guide](gcp-deployment.md#disposable-sandbox) covers optional cli
 
 ## Change the domain, not the platform
 
-Replace `contracts/` with agreements for a manufacturer's work orders, a logistics operator's consignments, or a financial firm's accounts. Declare keys, quality rules, and `dv.*` mappings, supply matching samples, and run `uv run odcs-control contracts compile`. Adapt the [source registry](../config/README.md), role projections, and curated reports. Leave `src/odcs_control/` and `terraform/modules/` unchanged when you swap contracts.
+The [template guide](using-as-a-template.md) separates a provider change from a new business model. It shows which parts to reuse for manufacturing work orders, logistics consignments or financial services accounts.

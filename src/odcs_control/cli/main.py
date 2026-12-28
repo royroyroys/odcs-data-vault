@@ -241,17 +241,74 @@ def _ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def _inspect(args: argparse.Namespace) -> int:
+    from odcs_control.application.inspect_warehouse import inspect_warehouse
+
+    report = inspect_warehouse()
+    if args.output_format == "json":
+        _emit(args, report)
+        return 0
+
+    counts = report["landing"]
+    print(f"DuckDB: {report['database']}")
+    print(f"\nLanding · {report['dataset']}")
+    for table, count in counts.items():
+        print(f"  {table:<30} {count if count is not None else 'not loaded'}")
+    if None in counts.values():
+        print("Incomplete Landing. Run `make demo-pass` with the selected dataset.")
+    else:
+        print(f"  Total: {sum(counts.values())} rows")
+    print("\nDrift evidence")
+    for item in report["drift"]:
+        state = "present" if item["present"] else "absent"
+        print(f"  {item['table']}.{item['field']}: {state} ({item['policy']})")
+
+    print(f"\nConsumer Mart · {report['mart']}")
+    if report["violations"]:
+        print("  Landing violation: " + "; ".join(report["violations"]))
+        print("  In the red demo, dbt was skipped. Any mart rows are from a previous build.")
+    if report["lines"] is None:
+        print("  Not built. A failed Landing check stops the pipeline before dbt.")
+        return 0
+
+    def money(value: Any) -> str:
+        return f"A${value:,.2f}" if value is not None else "missing"
+
+    if any(row["margin"] is None for row in report["lines"]):
+        print("  Missing margin: treat this Consumer Mart as untrusted. Do not publish.")
+    print("  Line   SKU             Channel    Loyalty       Net sales   Gross margin")
+    for row in report["lines"]:
+        print(
+            f"  {row['order_line_id']:<6} {row['sku']:<15} {row['channel']:<10} "
+            f"{row['loyalty_tier']:<12} {money(row['sales']):>10} {money(row['margin']):>14}"
+        )
+    print("\n  Totals by channel / loyalty tier")
+    for row in report["totals"]:
+        group = f"{row['channel']} / {row['loyalty_tier']}" if row["channel"] else "Total"
+        unit = "line" if row["lines"] == 1 else "lines"
+        print(
+            f"  {group:<24} {row['lines']:>3} {unit:<5}   "
+            f"{money(row['sales']):>10} net sales   {money(row['margin']):>10} gross margin"
+        )
+    return 0
+
+
 def _sandbox(args: argparse.Namespace) -> int:
     from odcs_control.application.run_sandbox import run_sandbox
 
-    result = run_sandbox(args.payload_dir, target=args.target, postgres=args.postgres)
+    if args.action == "quarantine":
+        result = run_sandbox("sample_data/green", quarantine=True)
+    else:
+        result = run_sandbox(args.payload_dir, target=args.target, postgres=args.postgres)
     if args.output_format == "json":
         _emit(args, result)
     else:
         stages = result["stages"]
         load = stages["load"]
         print("Transports: " + ", ".join(f"{r}={p}" for r, p in load["transports"].items()))
-        print(f"dlt appended {', '.join(load['tables'])} to {args.target}:{load['dataset']}")
+        if "database" in load:
+            print(f"Isolated DuckDB: {load['database']} · line 101 → SEASONAL-NEW")
+        print(f"dlt appended {', '.join(load['tables'])} to {load['target']}:{load['dataset']}")
         for name in ("contract_test", "dbt_build", "product_contract"):
             if name not in stages:
                 break
@@ -447,6 +504,8 @@ def _parser() -> argparse.ArgumentParser:
 
     group = _group(commands, "sandbox", "Run the green/red showcase demo")
     _command(group, "preview", _preview, "Compare sample batches locally without loading data")
+    _command(group, "inspect", _inspect, "Read local Landing and Consumer Mart results")
+    _command(group, "quarantine", _sandbox, "Run the isolated missing-cost Consumer Mart demo")
     command = _command(group, "run", _sandbox, "Load payloads, gate, then transform")
     _target(command)
     command.add_argument("payload_dir", help="Scenario directory of registered local fixtures")

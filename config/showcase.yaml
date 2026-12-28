@@ -39,7 +39,7 @@ sources:
     feeds: {contacts: salesforce_customers}
 consumer:
   role: commercial_analytics
-  platform: Warehouse Gold Product
+  platform: Consumer Mart
   owner: Commercial Analytics
   project_dir: dbt
   product_contract: contracts/products/commercial_margin/contract.odcs.yaml

@@ -7,7 +7,7 @@ import threading
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import duckdb
 import pytest
@@ -23,7 +23,7 @@ from odcs_control.application.ui_sandbox import (
     warehouse_fingerprint,
 )
 from odcs_control.domain.compile import CompiledColumn, CompiledContract, CompiledTable
-from odcs_control.settings import find_repo_root
+from odcs_control.settings import find_repo_root, showcase_settings
 from odcs_control.ui import main as dashboard
 
 
@@ -357,3 +357,32 @@ def test_sandbox_check_runs_outside_event_loop(monkeypatch: pytest.MonkeyPatch) 
         assert len(worker_thread) == 2
 
     asyncio.run(exercise())
+
+
+def test_playground_displays_reviewed_order_yaml_and_uses_the_registered_drift_source() -> None:
+    ui = MagicMock()
+
+    def control(*args, value, **kwargs):
+        element = MagicMock(value=value)
+        element.props.return_value = element
+        element.classes.return_value = element
+        return element
+
+    ui.select.side_effect = ui.toggle.side_effect = control
+    with (
+        patch.object(dashboard, "load_source_policy") as drift,
+        patch.object(dashboard, "check_payloads"),
+    ):
+        dashboard._preview(ui)
+        asyncio.run(ui.timer.call_args.args[1]())
+
+    assert drift.call_args.args[1:5] == ("controlled", "commerce_pos", "pos_orders", "pickup_store")
+    registry = showcase_settings()
+    assert [call.args[0] for call in ui.code.call_args_list] == [
+        registry.sources[role].contract.read_text(encoding="utf-8")
+        for role in ("commerce_online", "commerce_pos")
+    ]
+    labels = [call.args[0] for call in ui.label.call_args_list]
+    assert "ingestion.driftPolicy: controlled" in labels
+    assert any("financial_status enum: paid" in label for label in labels)
+    assert "SQL rejects: discount_amount_aud > gross_line_total_aud" in labels

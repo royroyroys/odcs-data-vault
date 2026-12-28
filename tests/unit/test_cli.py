@@ -1,6 +1,7 @@
 import json
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -61,6 +62,33 @@ def test_json_output() -> None:
     exit_code, output, _ = invoke("--format", "json", "config", "validate")
     assert exit_code == 0, output
     assert json.loads(output)["pipelines"] == ["retail_postgres"]
+
+
+def test_inspect_does_not_create_a_missing_warehouse(tmp_path: Path, monkeypatch) -> None:
+    database = tmp_path / "absent.duckdb"
+    monkeypatch.setenv("DUCKDB_PATH", str(database))
+    code, _, error = invoke("sandbox", "inspect")
+    assert code == 1
+    assert "make demo-pass" in error
+    assert not database.exists()
+
+
+def test_inspect_red_only_explains_missing_mart(tmp_path: Path, monkeypatch) -> None:
+    import duckdb
+
+    database = tmp_path / "red.duckdb"
+    monkeypatch.setenv("DUCKDB_PATH", str(database))
+    monkeypatch.setenv("DATASET_PREFIX", "example")
+    with duckdb.connect(str(database)) as db:
+        db.sql("create schema example")
+        db.sql(
+            "create table example.shopify_order_lines as "
+            "select 50 as discount_amount_aud, 45 as gross_line_total_aud"
+        )
+    code, text, _ = invoke("sandbox", "inspect")
+    assert code == 0
+    assert "dbt was skipped" in text and "Not built" in text
+    assert "customer_mobile: absent" not in text
 
 
 @pytest.mark.parametrize(

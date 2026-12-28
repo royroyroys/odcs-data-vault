@@ -28,6 +28,7 @@ from odcs_control.settings import (
 )
 
 logger = logging.getLogger(__name__)
+TITLE = "ODCS Contract-Led Warehouse Playground"
 
 
 def _plain_output(output: str) -> str:
@@ -50,10 +51,15 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
         ui.colors(primary="#155e75")
         ui.query("body").classes("bg-slate-50 text-slate-900")
         with ui.header().classes("items-center justify-between"):
-            ui.label("ODCS Data Vault").classes("text-xl font-semibold")
+            ui.label(TITLE).classes("text-xl font-semibold")
             ui.badge(environment.name, color="white", text_color="primary")
         with ui.column().classes("w-full max-w-6xl mx-auto sm:p-6 gap-5"):
             try:
+                guide = root / "sample_data" / "playground.md"
+                if guide.is_file():
+                    ui.markdown(guide.read_text(encoding="utf-8")).classes(
+                        "w-full rounded-lg bg-cyan-50 text-slate-800 px-5 py-2"
+                    )
                 _preview(ui)
             except (OSError, ValueError) as exc:
                 ui.label(f"Sample preview unavailable: {exc}").classes("text-red-800")
@@ -98,7 +104,25 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
                 rows=runs,
             ).classes("w-full")
 
-    ui.run(host=host, port=port, title="ODCS Data Vault", reload=False, show=False)
+    ui.run(host=host, port=port, title=TITLE, reload=False, show=False)
+
+
+def _contract_viewer(ui: Any, source: SourceBinding, contract: CompiledContract) -> None:
+    with ui.expansion(source.platform, icon="description").classes("w-full min-w-0"):
+        ui.label(f"ingestion.driftPolicy: {source.drift_policy}").classes("font-mono text-cyan-900")
+        for table in contract.tables:
+            if table.name not in source.feeds.values():
+                continue
+            for column in table.columns:
+                if column.allowed_values and len(column.allowed_values) > 1:
+                    ui.label(
+                        f"{column.name} enum: {', '.join(map(str, column.allowed_values))}"
+                    ).classes("font-mono text-cyan-900")
+            for field, limit in table.upper_bounds:
+                ui.label(f"SQL rejects: {field} > {limit}").classes("font-mono text-cyan-900")
+        ui.code(source.contract.read_text(encoding="utf-8"), language="yaml").classes(
+            "w-full max-h-96 overflow-auto text-xs"
+        )
 
 
 def _preview(ui: Any) -> None:
@@ -107,27 +131,6 @@ def _preview(ui: Any) -> None:
     batches = deepcopy(samples)
     root = find_repo_root()
     database = sandbox_database(root, session_id=_session_id(ui))
-    ui.label(f"LOCAL SANDBOX  /  {len(contract.tables)} landing feeds").classes(
-        "font-mono text-cyan-800"
-    )
-    ui.label("Would this batch reach the vault?").classes("text-3xl font-semibold")
-    ui.label(
-        "This page loads the current sample into an isolated DuckDB file and runs the "
-        "reviewed ODCS contracts with datacontract-cli. It does not use the CLI warehouse "
-        "or change saved policy files."
-    ).classes("text-slate-600")
-    with ui.grid().classes("w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"):
-        for role, source in registry.sources.items():
-            with ui.card().props("flat bordered").classes("gap-1 p-4"):
-                ui.label(role).classes("font-mono text-xs text-cyan-800")
-                ui.label(source.platform).classes("font-semibold text-lg")
-                ui.label(source.owner).classes("text-slate-600")
-                ui.label(source.transport.pattern).classes("font-mono")
-                ui.label(f"{source.collision_code} · {source.drift_policy}")
-                if source.transport.pattern == "postgres_sql":
-                    ui.label("Sandbox uses the JSON fallback").classes("text-xs text-slate-600")
-    consumer = registry.consumer
-    ui.label(f"{consumer.platform}: {consumer.product_contract.parent.name} · {consumer.owner}")
 
     lock = asyncio.Lock()
     controls: list[Any] = []
@@ -157,7 +160,7 @@ def _preview(ui: Any) -> None:
 
     refresh_drift: Callable[[], Awaitable[None]] | None = None
     if experiment is not None:
-        role, source, fields = experiment
+        source_role, source, fields = experiment
         outcome: DriftOutcome | None = None
         drift_error: str | None = None
         drift_working = False
@@ -194,7 +197,7 @@ def _preview(ui: Any) -> None:
                         load_source_policy,
                         deepcopy(samples["green"]),
                         choice.value,
-                        role,
+                        source_role,
                         table,
                         field,
                         root,
@@ -210,19 +213,6 @@ def _preview(ui: Any) -> None:
                     drift_view.refresh()
 
         refresh_drift = run_drift
-        with ui.column().classes("w-full gap-2"):
-            with ui.row().classes("items-center"):
-                field_choice = ui.select(
-                    list(fields), value=next(iter(fields)), on_change=lambda _: run_drift()
-                )
-                choice = ui.toggle(
-                    policy_names(), value=source.drift_policy, on_change=lambda _: run_drift()
-                )
-                controls.extend((field_choice, choice))
-                ui.label(
-                    f"Sandbox only; reviewed policy stays {source.drift_policy}."
-                ).classes("text-slate-600")
-            drift_view()
 
     result: CommandResult | None = None
     check_error: str | None = None
@@ -247,16 +237,16 @@ def _preview(ui: Any) -> None:
             else:
                 ui.badge("STOP", color="red-8")
                 ui.label("Inspect the contract output").classes("font-semibold")
-            ui.label(" / ".join(f"{name}: {len(data)}" for name, data in rows.items()))
-        ui.label(
-            "datacontract-cli prints the contract server template. This sandbox "
-            "overrides DUCKDB_PATH to the scratch file at runtime."
-        ).classes("text-sm text-slate-600")
-        ui.label(_plain_output(result.output)).classes(
-            "text-sm whitespace-pre-wrap font-mono bg-white p-3 w-full"
-        )
+            ui.label(f"{len(rows)} feeds · {sum(map(len, rows.values()))} rows")
         if selector.value == "red":
             _repair_fields(ui, contract, rows)
+        with ui.expansion("Full datacontract-cli output").classes("w-full min-w-0"):
+            ui.label(
+                "The printed contract server template is overridden with the scratch file."
+            ).classes("text-sm text-slate-600")
+            ui.label(_plain_output(result.output)).classes(
+                "text-sm whitespace-pre-wrap break-all font-mono w-full"
+            )
 
     async def run_check() -> None:
         nonlocal result, check_error, checking
@@ -279,7 +269,7 @@ def _preview(ui: Any) -> None:
                 check_view.refresh()
 
     async def reset() -> None:
-        batches[selector.value] = deepcopy(samples[selector.value])
+        batches.update(deepcopy(samples))
         await run_check()
 
     async def initialise() -> None:
@@ -287,15 +277,16 @@ def _preview(ui: Any) -> None:
             await refresh_drift()
         await run_check()
 
-    with ui.grid().classes("w-full grid-cols-1 md:grid-cols-2 gap-5"):
-        with ui.card().classes("w-full p-5 gap-4").props("flat bordered"):
+    with ui.grid().classes("w-full grid-cols-1 md:grid-cols-2 gap-5 items-start"):
+        with ui.card().classes("w-full min-w-0 p-5 gap-4").props("flat bordered"):
+            ui.label("Would this batch pass Landing?").classes("text-xl font-semibold")
             with ui.row().classes("w-full items-center justify-between"):
                 selector = ui.toggle(
                     {"green": "Green sample", "red": "Red sample"},
                     value="red",
                     on_change=lambda _: run_check(),
                 ).props("no-caps")
-                reset_button = ui.button("Reset Sandbox", on_click=reset).props("flat no-caps")
+                reset_button = ui.button("Reset Sandbox", on_click=reset).props("outline no-caps")
                 controls.extend((selector, reset_button))
             check_view()
             recheck_button = ui.button("Recheck batch", on_click=run_check).props(
@@ -303,18 +294,60 @@ def _preview(ui: Any) -> None:
             )
             controls.append(recheck_button)
             ui.label(
-                "Checks use the reviewed ODCS YAML files. Edits stay on this page until "
-                "you recheck. The CLI warehouse is not used."
+                "PASS covers Landing properties and quality only. This scratch check does not "
+                "test rolling freshness or build the Raw Vault or Consumer Mart."
             ).classes("text-sm text-slate-600 mt-auto")
-        with ui.card().classes("w-full p-5 gap-4").props("flat bordered"):
-            ui.label("Warehouse plan").classes("text-xl font-semibold")
+        with ui.column().classes("w-full min-w-0 gap-4"):
+            if experiment is not None:
+                with ui.card().props("flat bordered").classes("w-full min-w-0 p-5 gap-2"):
+                    ui.label("What happens to an extra field?").classes("text-xl font-semibold")
+                    field_choice = ui.select(
+                        list(fields), value=next(iter(fields)), on_change=lambda _: run_drift()
+                    ).classes("w-full")
+                    choice = (
+                        ui.toggle(
+                            policy_names(),
+                            value=source.drift_policy,
+                            on_change=lambda _: run_drift(),
+                        )
+                        .props("no-caps")
+                        .classes("max-w-full flex-wrap")
+                    )
+                    controls.extend((field_choice, choice))
+                    ui.label(f"Green sample only. Reviewed policy: {source.drift_policy}.").classes(
+                        "text-slate-600"
+                    )
+                    drift_view()
+            with ui.card().props("flat bordered").classes("w-full min-w-0 p-5 gap-1"):
+                ui.label("Inspect Contract YAML").classes("text-xl font-semibold")
+                ui.label("Read the reviewed source files. No edits are saved.").classes(
+                    "text-slate-600"
+                )
+                for binding in registry.sources.values():
+                    if "orders" in binding.feeds:
+                        _contract_viewer(ui, binding, contract)
+
+    with ui.expansion("Source registry and warehouse plan", icon="account_tree").classes("w-full"):
+        with ui.grid().classes("w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"):
+            for role, binding in registry.sources.items():
+                with ui.card().props("flat bordered").classes("gap-1 p-4"):
+                    ui.label(role).classes("font-mono text-xs text-cyan-800")
+                    ui.label(binding.platform).classes("font-semibold text-lg")
+                    ui.label(binding.owner).classes("text-slate-600")
+                    ui.label(binding.transport.pattern).classes("font-mono")
+                    ui.label(f"{binding.collision_code} · {binding.drift_policy}")
+                    if binding.transport.pattern == "postgres_sql":
+                        ui.label("Sandbox uses the JSON fallback").classes("text-xs text-slate-600")
+        consumer = registry.consumer
+        ui.label(f"{consumer.platform}: {consumer.product_contract.parent.name} · {consumer.owner}")
+        with ui.column().classes("w-full"):
             for table in contract.tables:
                 ui.separator()
                 ui.label(f"{table.name} / {', '.join(table.business_keys)}").classes(
                     "font-mono text-cyan-800"
                 )
                 ui.label(f"{table.record_source} · {table.drift_policy}")
-                for role, target in (
+                for plan_role, target in (
                     ("Identity", table.dv_hub),
                     ("Related", table.related_hub),
                     ("History", table.dv_satellite),
@@ -323,7 +356,7 @@ def _preview(ui: Any) -> None:
                 ):
                     if target:
                         with ui.row().classes("w-full items-center"):
-                            ui.label(role).classes("w-24 text-slate-600")
+                            ui.label(plan_role).classes("w-24 text-slate-600")
                             ui.label(target).classes("font-mono")
             ui.label(
                 "ODCS defines the tables. Sandbox loads stay in the scratch DuckDB file."

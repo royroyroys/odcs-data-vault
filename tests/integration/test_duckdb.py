@@ -14,6 +14,7 @@ import duckdb
 import pytest
 
 from odcs_control.application.compile_contracts import compile_showcase
+from odcs_control.application.inspect_warehouse import inspect_warehouse
 from odcs_control.application.run_sandbox import run_sandbox
 from odcs_control.settings import find_repo_root
 
@@ -39,6 +40,7 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
     env = os.environ.copy()
 
     def run(batch: str, *, quarantine: bool = False) -> dict:
+        command = ["quarantine"] if quarantine else ["run", f"sample_data/{batch}"]
         process = subprocess.run(
             [
                 sys.executable,
@@ -47,8 +49,7 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
                 "--format",
                 "json",
                 "sandbox",
-                "run",
-                f"sample_data/{batch}",
+                *command,
             ],
             cwd=tmp_path,
             env=env,
@@ -115,6 +116,22 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
 
     run("green")
     first = snapshot("green")
+    before = database.stat().st_mtime_ns
+    report = inspect_warehouse(showcase)
+    assert len(report["landing"]) == 6 and sum(report["landing"].values()) == 19
+    assert {item["field"]: item["present"] for item in report["drift"]} == {
+        "customer_mobile": False,
+        "pickup_store": True,
+    }
+    assert [line["order_line_id"] for line in report["lines"]] == [101, 102, 104, 105]
+    assert [(row["lines"], row["sales"], row["margin"]) for row in report["totals"]] == [
+        (2, 200, 110),
+        (1, 50, 30),
+        (1, 50, Decimal("17.50")),
+        (4, 300, Decimal("157.50")),
+    ]
+    assert not report["violations"]
+    assert database.stat().st_mtime_ns == before
     assert {name: len(rows) for name, rows in first.items()} == {
         "hub_customer": 6,
         "hub_order": 6,
@@ -205,23 +222,37 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
     assert "invalid_count(financial_status) was 1, expected = 0" in errors
     assert "dbt_build" not in failed and "product_contract" not in failed
     assert snapshot("red") == changed
+    rejected = inspect_warehouse(showcase)
+    assert rejected["violations"] and len(rejected["lines"]) == 4
 
-    # Isolate the post-build gate from rejected landing history.
-    database = tmp_path / "unmapped.duckdb"
-    env["DUCKDB_PATH"] = str(database)
+    isolated = tmp_path / ".artifacts/quarantine_demo.duckdb"
+    isolated.parent.mkdir(exist_ok=True)
+    isolated.write_bytes(b"stale demo")
     path = tmp_path / "sample_data/green/shopify_order_lines.json"
-    lines = json.loads(path.read_text())
-    lines[0]["sku"] = "SEASONAL-NEW"
-    path.write_text(json.dumps(lines))
+    original = path.read_bytes()
+    before = database.stat().st_mtime_ns
     failed = run("green", quarantine=True)
-    assert "QUARANTINED" in failed["halted"]
+    assert "QUARANTINED" in failed["halted"] and "SEASONAL-NEW" in failed["halted"]
     assert "landed_unit_cogs_aud" in failed["product_contract"]["output"]
-    with duckdb.connect(str(database), read_only=True) as db:
+    assert path.read_bytes() == original
+    assert database.stat().st_mtime_ns == before
+    assert snapshot("red") == changed
+    with duckdb.connect(str(isolated), read_only=True) as db:
         assert db.sql(
             "select order_line_id, gross_margin_aud, net_margin_aud "
             "from proof_information_marts.commercial_margin "
             "where landed_unit_cogs_aud is null"
         ).fetchall() == [(101, None, None)]
+
+
+def test_quarantine_refuses_to_clear_the_active_warehouse(showcase: Path, monkeypatch) -> None:
+    database = showcase / ".artifacts/quarantine_demo.duckdb"
+    database.parent.mkdir(exist_ok=True)
+    database.write_bytes(b"existing warehouse")
+    monkeypatch.setenv("DUCKDB_PATH", str(database))
+    with pytest.raises(ValueError, match="reserved quarantine demo file"):
+        run_sandbox("sample_data/green", root=showcase, quarantine=True)
+    assert database.read_bytes() == b"existing warehouse"
 
 
 def test_conflicting_descriptors_partial_costs_and_duplicate_contacts_block_publication(

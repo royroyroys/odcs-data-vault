@@ -14,7 +14,12 @@ class DbtAdapter:
         self.project_dir = project_dir
 
     def run(
-        self, target: str = "duckdb", *, compile_only: bool = False, curated: bool = False
+        self,
+        target: str = "duckdb",
+        *,
+        compile_only: bool = False,
+        curated: bool = False,
+        database: Path | None = None,
     ) -> CommandResult:
         executable = shutil.which("dbt")
         action = "compile" if compile_only else "build"
@@ -25,7 +30,7 @@ class DbtAdapter:
             command += ("--vars", '{"curated":true}')
         env = os.environ.copy()
         if target == "duckdb":
-            env["DUCKDB_PATH"] = str(duckdb_path(self.project_dir.parent))
+            env["DUCKDB_PATH"] = str(database or duckdb_path(self.project_dir.parent))
         elif not compile_only:
             env["GCP_PROJECT"] = resolve_project()
         result = subprocess.run(

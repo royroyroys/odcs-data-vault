@@ -54,13 +54,17 @@ def verify_raw(
 
 
 def verify_products(
-    pipeline_name: str | None, target: str = "duckdb", root: Path | None = None
+    pipeline_name: str | None,
+    target: str = "duckdb",
+    root: Path | None = None,
+    *,
+    database: Path | None = None,
 ) -> CommandResult:
     root = root or find_repo_root()
     if pipeline_name is None:
         dbt = showcase_settings(root).consumer
         product = ContractLocation(name=dbt.product_contract.parent.name, path=dbt.product_contract)
         server = dbt.product_server if target == "bigquery" else target
-        return DataContractAdapter().test(product, server, FIXTURE_CHECKS)
+        return DataContractAdapter().test(product, server, FIXTURE_CHECKS, duckdb_database=database)
     _, product = pipeline_contracts(load_pipeline(pipeline_name, root))
     return DataContractAdapter().test(product, product.servers[target])

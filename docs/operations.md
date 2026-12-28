@@ -1,17 +1,26 @@
 # Operations
 
-This page explains how to re-check a warehouse, diagnose a failed run, and recover without losing the evidence of a bad batch. The local halt-and-keep-landing behaviour is intentional for this showcase; production teams can wrap the same gates in batch-scoped Write-Audit-Publish, as described in [architecture trade-offs](architecture-tradeoffs.md).
+Use this page to inspect the warehouse, diagnose a failed run and recover without losing rejected rows. For the reasons behind the local behaviour and production alternatives, see [architecture trade-offs](architecture-tradeoffs.md).
+
+## Choose a local file
+
+`make setup` downloads the Python environments and tools. Once the interpreters, packages and tools are cached, use `UV_OFFLINE=1 make setup` to avoid uv network access. See [local development](local-development.md#full-setup) for prerequisites and direct CLI setup.
+
+The default warehouse is `.artifacts/warehouse.duckdb`. To keep an existing file, run `export DUCKDB_PATH=.artifacts/walkthrough.duckdb` **before the first load** and keep it set in the same shell. `DATASET_PREFIX` defaults to `odcs_demo`. Use the same prefix for loading, inspection and verification.
 
 ## Check the local margin showcase
 
-After `make demo-pass`, run these commands from the repository root with the same `DUCKDB_PATH` and `DATASET_PREFIX` used for the load. They read the existing warehouse. They do not append rows or run dbt.
+After `make demo-pass`, run these commands from the repository root. They read the existing warehouse without appending rows or running dbt.
 
 ```bash
+make inspect
 export PATH="$(uv tool dir --bin):$PATH"
 uv run odcs-control verify all --target duckdb
 ```
 
-`verify all` checks the four landing agreements first. It checks `commercial_margin` only if landing passes. Use `verify raw` or `verify products` to diagnose one side. A passing product check confirms the current mart. It does not prove that the latest batch reached that mart. The dated samples check properties and quality. They do not check rolling freshness.
+`make inspect` opens DuckDB read-only. It reports counts, observed columns, eligible lines and totals. It flags retained voucher violations so you can distinguish a previous build from a successful new load. It is not a run log or a full contract test. If the file does not exist, it suggests `make demo-pass` without creating anything.
+
+`verify all` checks the four Landing agreements first. It checks `commercial_margin` only if Landing passes. Use `verify raw` or `verify products` to diagnose one side. A passing product check confirms the current mart. It does not prove that the latest batch reached that mart. The dated samples check properties and quality, not rolling freshness.
 
 ## Diagnose a failed run
 
@@ -22,7 +31,12 @@ uv run odcs-control verify all --target duckdb
 | `dbt_build: FAIL` | A model or test failed. The consumer check was skipped. | Inspect the failing model or test and `dbt/logs/`. Some relations may already have changed. |
 | `product_contract: FAIL` | dbt built the mart, and the result is **quarantined**. | Treat the table as unpublished. For a missing cost, check the SKU and distribution centre, correct the input, and rerun the full pipeline. Quarantine flags the table. It leaves the table in place and leaves access unchanged. |
 
-For example, after `make demo-fail`, this DuckDB query identifies the excessive discount in the default landing schema:
+Both failure demos intentionally return CLI exit `4` (GNU Make exits `2` and prints `Error 4`). Confirm the **stage and error**, not just the exit code:
+
+- `make demo-fail` leaves 13 rejected rows in the selected warehouse. `make inspect` shows no Consumer Mart on a first red run, or the previous results if there was a successful build.
+- `make demo-quarantine` resets only `.artifacts/quarantine_demo.duckdb` and its log, uses separate loader state and substitutes `SEASONAL-NEW` in memory. Expect Landing and dbt to pass, then a missing `landed_unit_cogs_aud`. Use `DUCKDB_PATH=.artifacts/quarantine_demo.duckdb make inspect` to see the missing margin. Do not use this reserved file as your working warehouse.
+
+For row-level triage after `make demo-fail`, this optional DuckDB query identifies the excessive discount in the default Landing schema:
 
 ```sql
 SELECT _dlt_load_id, order_line_id, gross_line_total_aud, discount_amount_aud
@@ -30,7 +44,7 @@ FROM odcs_demo.shopify_order_lines
 WHERE discount_amount_aud > gross_line_total_aud;
 ```
 
-Expect line `901`, gross A$45, and discount A$50: an unsplit `WINTER50` order voucher stamped onto the tee line. The same batch also contains order `9002` with the unmapped payment-gateway status `captured`. The [demo guide](demo-guide.md#friday-an-unsplit-order-voucher) shows both errors. A non-zero Make exit tells you the command failed. Confirm the expected rejection in the contract output.
+Expect line `901`, gross A$45, and discount A$50: an unsplit `WINTER50` order voucher. The same batch contains order `9002` with the unmapped payment-gateway status `captured`. The [demo guide](demo-guide.md#friday-an-unsplit-order-voucher) explains the repairs.
 
 ## Recover without losing evidence
 
@@ -46,6 +60,8 @@ If the selected file is disposable, close any DuckDB sessions, then use `make de
 The showcase prints stage results to the terminal. For structured evidence on the **next load**, use `uv run --extra pipeline odcs-control --format json sandbox run sample_data/green` after compiling contracts. Unlike `verify`, this command appends a batch. Keep local evidence and credentials out of commits.
 
 ## Read CLI results as JSON
+
+`uv run --extra pipeline odcs-control --format json sandbox inspect` returns one read-only report. `lines` is `null` if no mart exists. `sandbox quarantine` returns the same stage structure as `sandbox run`, including the failing product check.
 
 Use `uv run odcs-control --format json verify all --target duckdb` to check an existing warehouse. Parse stdout once, even when a contract fails (exit code `4`). `verify all`, `contracts lint` without `--contract`, and `contracts export-html` return one object with a `results` array in execution order. Each entry contains `command`, `returncode` and `output`. Verification stops at the first failure, so the array contains only the stages that ran, even if there is just one.
 

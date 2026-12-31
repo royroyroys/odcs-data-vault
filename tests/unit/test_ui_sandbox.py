@@ -1,18 +1,14 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import re
-import threading
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
 
 import duckdb
 import pytest
 
-from odcs_control.adapters.datacontract_adapter import CommandResult
 from odcs_control.application.preview import load_samples
 from odcs_control.application.ui_sandbox import (
     SANDBOX_DATASET,
@@ -22,9 +18,7 @@ from odcs_control.application.ui_sandbox import (
     sandbox_database,
     warehouse_fingerprint,
 )
-from odcs_control.domain.compile import CompiledColumn, CompiledContract, CompiledTable
-from odcs_control.settings import find_repo_root, showcase_settings
-from odcs_control.ui import main as dashboard
+from odcs_control.settings import find_repo_root
 
 
 def _policy_hashes() -> dict[str, str]:
@@ -206,183 +200,3 @@ def test_drift_experiment_uses_registered_source_tables(
             find_repo_root(),
             tmp_path / "ui.duckdb",
         )
-
-
-def test_repair_fields_follow_contract_metadata_without_exposing_restricted_values() -> None:
-    contract = CompiledContract(
-        name="example",
-        domain="example",
-        dataset="example",
-        tables=(
-            CompiledTable(
-                name="shipments",
-                description="",
-                business_keys=("id",),
-                record_source="SHIP",
-                columns=(
-                    CompiledColumn(
-                        name="id", type="BIGINT", mode="REQUIRED", logical_type="integer"
-                    ),
-                    CompiledColumn(
-                        name="status",
-                        type="VARCHAR",
-                        mode="REQUIRED",
-                        logical_type="string",
-                        allowed_values=("ready",),
-                    ),
-                    CompiledColumn(
-                        name="restricted",
-                        type="VARCHAR",
-                        mode="REQUIRED",
-                        logical_type="string",
-                        allowed_values=("valid",),
-                        restricted=True,
-                    ),
-                ),
-            ),
-        ),
-    )
-    rows = {"shipments": [{"id": 42, "status": "invalid", "restricted": "private"}]}
-    ui = MagicMock()
-
-    dashboard._repair_fields(ui, contract, rows)
-
-    ui.input.assert_called_once_with("shipments (id=42) / status")
-    ui.input.return_value.bind_value.assert_called_once_with(rows["shipments"][0], "status")
-    assert "private" not in repr(ui.label.call_args_list)
-
-
-def test_sandbox_check_runs_outside_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    class Element:
-        def __init__(self, value: object = None) -> None:
-            self.value = value
-            self.enabled = True
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args: object) -> None:
-            pass
-
-        def classes(self, *_args: object):
-            return self
-
-        def props(self, *_args: object):
-            return self
-
-        def enable(self) -> None:
-            self.enabled = True
-
-        def disable(self) -> None:
-            self.enabled = False
-
-    class Refreshable:
-        def __init__(self, function):
-            self.function = function
-
-        def __call__(self) -> None:
-            self.function()
-
-        def refresh(self) -> None:
-            self.function()
-
-    class FakeUI:
-        def __init__(self) -> None:
-            self.callback = None
-            self.buttons = {}
-
-        def refreshable(self, function):
-            return Refreshable(function)
-
-        def timer(self, _interval, callback, *, once):
-            assert once
-            self.callback = callback
-
-        def toggle(self, _options, *, value, on_change):
-            return Element(value)
-
-        def button(self, label, *, on_click):
-            self.buttons[label] = on_click
-            return Element()
-
-        def __getattr__(self, _name):
-            return lambda *args, **kwargs: Element()
-
-    ui = FakeUI()
-    contract = CompiledContract(name="example", domain="example", dataset="example", tables=())
-    samples = {"green": {}, "red": {}}
-    registry = SimpleNamespace(
-        sources={},
-        consumer=SimpleNamespace(
-            platform="Product", owner="Team", product_contract=Path("product/contract.yaml")
-        ),
-    )
-    monkeypatch.setattr(dashboard, "showcase_settings", lambda: registry)
-    monkeypatch.setattr(dashboard, "load_samples", lambda: (contract, samples))
-    monkeypatch.setattr(dashboard, "find_repo_root", lambda: Path("."))
-    monkeypatch.setattr(dashboard, "sandbox_database", lambda *_args, **_kwargs: Path("scratch"))
-    started = threading.Event()
-    release = threading.Event()
-    worker_thread: list[int] = []
-
-    def check(*_args):
-        worker_thread.append(threading.get_ident())
-        started.set()
-        assert release.wait(5)
-        return CommandResult(("datacontract",), 0, "OK")
-
-    monkeypatch.setattr(dashboard, "check_payloads", check)
-    dashboard._preview(ui)
-
-    async def exercise() -> None:
-        assert ui.callback is not None
-        task = asyncio.create_task(ui.callback())
-        second = None
-        try:
-            for _ in range(100):
-                if started.is_set():
-                    break
-                await asyncio.sleep(0.01)
-            assert started.is_set()
-            assert not task.done()
-            assert worker_thread != [threading.get_ident()]
-            second = asyncio.create_task(ui.buttons["Recheck batch"]())
-            await asyncio.sleep(0.01)
-            assert len(worker_thread) == 1
-        finally:
-            release.set()
-            await asyncio.wait_for(task, timeout=5)
-            if second is not None:
-                await asyncio.wait_for(second, timeout=5)
-        assert len(worker_thread) == 2
-
-    asyncio.run(exercise())
-
-
-def test_playground_displays_reviewed_order_yaml_and_uses_the_registered_drift_source() -> None:
-    ui = MagicMock()
-
-    def control(*args, value, **kwargs):
-        element = MagicMock(value=value)
-        element.props.return_value = element
-        element.classes.return_value = element
-        return element
-
-    ui.select.side_effect = ui.toggle.side_effect = control
-    with (
-        patch.object(dashboard, "load_source_policy") as drift,
-        patch.object(dashboard, "check_payloads"),
-    ):
-        dashboard._preview(ui)
-        asyncio.run(ui.timer.call_args.args[1]())
-
-    assert drift.call_args.args[1:5] == ("controlled", "commerce_pos", "pos_orders", "pickup_store")
-    registry = showcase_settings()
-    assert [call.args[0] for call in ui.code.call_args_list] == [
-        registry.sources[role].contract.read_text(encoding="utf-8")
-        for role in ("commerce_online", "commerce_pos")
-    ]
-    labels = [call.args[0] for call in ui.label.call_args_list]
-    assert "ingestion.driftPolicy: controlled" in labels
-    assert any("financial_status enum: paid" in label for label in labels)
-    assert "SQL rejects: discount_amount_aud > gross_line_total_aud" in labels

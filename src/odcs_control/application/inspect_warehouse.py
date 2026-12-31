@@ -13,9 +13,9 @@ def _identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def inspect_warehouse(root: Path | None = None) -> dict[str, Any]:
+def inspect_warehouse(root: Path | None = None, *, database: Path | None = None) -> dict[str, Any]:
     root = root or find_repo_root()
-    path = duckdb_path(root)
+    path = (database or duckdb_path(root)).resolve()
     if not path.is_file():
         raise FileNotFoundError(f"No DuckDB warehouse at {path}. Run `make demo-pass` first.")
 

@@ -77,15 +77,19 @@ Run `make demo-fail` last. [Line 901](../sample_data/red/shopify_order_lines.jso
 
 The CLI exits 4 and Make returns non-zero. Run `make inspect`: all 13 rejected rows remain in Landing for triage. dbt did not run, so the Raw Vault and Consumer Mart still reflect the last successful build. [Recover from the failed run](operations.md#recover-without-losing-evidence) before loading another green batch.
 
-## Browser playground
+## Browser contract workbench
 
-`make preview` prints a terminal summary. `make ui` starts [the dashboard](http://127.0.0.1:8080). Neither command needs PostgreSQL. `make preview` writes nothing. `make ui` loads the current sample into an isolated scratch DuckDB file and runs the reviewed source contracts' property and quality checks with `datacontract-cli`. It reads the saved policies for the drift experiment but does not change them or access the CLI warehouse. Rolling freshness is not checked against the dated samples.
+`make ui` starts [the workbench](http://127.0.0.1:8080) and assembles the visual guide and technical contract catalogue. The interface calls the same loader, contract gates and dbt build as the CLI, using a session-scoped repository copy and DuckDB file. Scenarios run in the background and are enabled only for `local` and `ci`. Rolling freshness is not checked against the dated samples.
 
-Sandbox checks run in the background. Expand **Inspect Contract YAML** for Shopify Plus or Store POS to compare the enum, voucher SQL and `ingestion.driftPolicy` with the live results. The editable fields come from supported preview rules; inspect the full contract output for checks that do not have an editor.
+Follow the reviewed-change sequence:
 
-1. On **Red sample**, change order `9002` from `captured` to `paid` and recheck. **STOP** remains because the unsplit `50` discount still exceeds the A$45 line total.
-2. Change line `901` to `15`, recheck for **PASS**, then select **Reset Sandbox** to restore the sample.
-3. Toggle the POS policy for `pickup_store` (`MEL-014`): controlled → review, strict → block, availability → discard. `dlt` loads store rows from the green sample and the page shows the resulting Landing columns. The reviewed policy remains controlled. A sandbox **PASS** does not check Raw Vault history or `commercial_margin`.
+1. **Run the agreed batch.** Six feeds pass Landing, dbt builds the vault and mart, and the consumer gate passes. Expect A$300.00 net sales and A$157.50 gross margin.
+2. **Introduce an unexpected field.** POS adds `pickup_store = MEL-014`. It appears in Landing but not generated staging. Review the proposed YAML addition.
+3. **Approve in scratch contract.** The service adds the property to the session ODCS copy, regenerates dbt and infrastructure outputs, exports technical HTML and runs the approved batch. Expand the four diffs and open the generated technical page. The POS Satellite records the new projection while margin stays unchanged.
+
+The supporting actions each start from a clean session state. **Send a bad batch** stops before dbt. **Change a loyalty tier** replays a batch, preserves Silver and appends Platinum to CRM Satellite history. **Remove a product cost** builds a row with unknown margin and quarantines publication. **Reset the workbench** deletes and recreates only the session scratch state.
+
+Open **Technical run evidence** for commands and output, or **Advanced / paths and CLI run history** for scratch paths and saved CLI runs. The **Visual guide** link opens the same static homepage produced by `make docs-export`, alongside the full datacontract-cli HTML reference.
 
 ## 2. PostgreSQL drift scenarios
 

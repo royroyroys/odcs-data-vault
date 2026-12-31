@@ -3,384 +3,429 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Awaitable, Callable
-from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
-from odcs_control.adapters.datacontract_adapter import CommandResult
+from odcs_control.application.check_contracts import CATALOG_DIR, export_contracts_html
 from odcs_control.application.inspect_run import list_runs
-from odcs_control.application.preview import load_samples, preview_violations
-from odcs_control.application.ui_sandbox import (
-    DriftOutcome,
-    check_payloads,
-    load_source_policy,
-    sandbox_database,
-)
-from odcs_control.domain.compile import CompiledContract
+from odcs_control.application.workbench import ContractWorkbench, WorkbenchResult
 from odcs_control.settings import (
-    SourceBinding,
     contract_locations,
     find_repo_root,
     load_environment,
-    policy_names,
-    showcase_settings,
     validate_repository,
 )
 
 logger = logging.getLogger(__name__)
-TITLE = "ODCS Contract-Led Warehouse Playground"
+TITLE = "ODCS Contract Workbench"
 
 
 def _plain_output(output: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", output)
 
 
+def _money(value: object) -> str:
+    return "Unavailable" if value is None else f"A${value:,.2f}"
+
+
+def _serve_pwa(app: Any, static: Path) -> None:
+    from fastapi.responses import FileResponse
+
+    routes = {
+        "/sw.js": ("sw.js", "application/javascript"),
+        "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+        "/workbench-icon.svg": ("icon.svg", "image/svg+xml"),
+    }
+    for route, (filename, media_type) in routes.items():
+
+        def response(filename: str = filename, media_type: str = media_type) -> FileResponse:
+            return FileResponse(static / filename, media_type=media_type)
+
+        app.get(route, include_in_schema=False)(response)
+
+
 def serve_dashboard(environment_name: str, host: str, port: int) -> None:
     try:
-        from nicegui import ui
+        from nicegui import app, ui
     except ImportError as exc:
         raise RuntimeError("NiceGUI requires the UI extra: uv sync --extra ui") from exc
 
     environment = load_environment(environment_name)
-    repository = validate_repository()
+    validate_repository()
     root = find_repo_root()
     contracts = contract_locations(root)
+    exports = export_contracts_html(root)
+    failures = [result.output for result in exports if not result.succeeded]
+    if failures:
+        raise RuntimeError("Could not build the visual contract guide: " + "\n".join(failures))
+    app.add_static_files("/visual-guide", root / CATALOG_DIR)
+    _serve_pwa(app, Path(__file__).with_name("static"))
+    evidence_routes: set[str] = set()
 
     @ui.page("/")
     def overview() -> None:
-        ui.colors(primary="#155e75")
-        ui.query("body").classes("bg-slate-50 text-slate-900")
-        with ui.header().classes("items-center justify-between"):
-            ui.label(TITLE).classes("text-xl font-semibold")
-            ui.badge(environment.name, color="white", text_color="primary")
-        with ui.column().classes("w-full max-w-6xl mx-auto sm:p-6 gap-5"):
-            try:
-                guide = root / "sample_data" / "playground.md"
-                if guide.is_file():
-                    ui.markdown(guide.read_text(encoding="utf-8")).classes(
-                        "w-full rounded-lg bg-cyan-50 text-slate-800 px-5 py-2"
+        ui.colors(primary="#C42121")
+        ui.query("body").classes("workbench-body")
+        ui.add_head_html(
+            '<link rel="manifest" href="/manifest.webmanifest">'
+            '<meta name="theme-color" content="#FAF7F1">'
+            '<link rel="icon" href="/workbench-icon.svg" type="image/svg+xml">'
+        )
+        ui.add_head_html(
+            """<script>
+            window.addEventListener('load', () => {
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+              }
+            });
+            </script>"""
+        )
+        ui.add_css(
+            """
+            :root {
+              --ink: #210C02; --cream: #FAF7F1; --cream-deep: #F6F1EA;
+              --line: #E5E2DA; --muted: #7B6556; --signal: #C42121;
+              --safe: #276749; --warning: #8A4B0F;
+            }
+            .workbench-body { background: var(--cream); color: var(--ink); }
+            .workbench-shell { max-width: 1600px; margin: 0 auto; }
+            .workbench-grid { display: grid; grid-template-columns: minmax(230px, .78fr)
+              minmax(300px, 1fr) minmax(380px, 1.35fr); border-top: 1px solid var(--line);
+              border-bottom: 1px solid var(--line); }
+            .workbench-panel { min-width: 0; padding: 24px; border-right: 1px solid var(--line); }
+            .workbench-panel:last-child { border-right: 0; }
+            .eyebrow { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px;
+              letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+            .display-title { font-size: clamp(30px, 4vw, 52px); line-height: 1.05;
+              letter-spacing: -.035em; font-weight: 650; }
+            .body-copy { font-size: 16px; line-height: 1.55; color: var(--muted); }
+            .panel-title { font-size: 20px; line-height: 1.25; font-weight: 650; }
+            .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+            .scenario-button { width: 100%; justify-content: flex-start; border-radius: 0;
+              border-bottom: 1px solid var(--line); padding: 14px 0; }
+            .scenario-button.q-btn--outline:before { border: 0; }
+            .fact-row { display: grid; grid-template-columns: minmax(110px, .8fr) 1.2fr;
+              gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+            .fact-label { color: var(--muted); font-size: 13px; }
+            .fact-value { font-family: 'JetBrains Mono', ui-monospace, monospace;
+              font-size: 13px; overflow-wrap: anywhere; }
+            .diff-block { max-height: 360px; overflow: auto; }
+            .q-field__native, .q-table { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+            .q-table th { color: var(--muted); font-size: 11px; text-transform: uppercase;
+              letter-spacing: .06em; }
+            @media (max-width: 1100px) {
+              .workbench-grid { grid-template-columns: 1fr 1fr; }
+              .workbench-panel:nth-child(2) { border-right: 0; }
+              .workbench-panel:last-child { grid-column: 1 / -1;
+                border-top: 1px solid var(--line); }
+            }
+            @media (max-width: 700px) {
+              .workbench-grid { grid-template-columns: 1fr; }
+              .workbench-panel { border-right: 0; border-bottom: 1px solid var(--line);
+                padding: 20px 16px; }
+              .workbench-panel:last-child { grid-column: auto; border-top: 0; }
+              .fact-row { grid-template-columns: 1fr; gap: 4px; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              *, *::before, *::after { scroll-behavior: auto !important;
+                transition-duration: .01ms !important; animation-duration: .01ms !important; }
+            }
+            """
+        )
+        with ui.column().classes("workbench-shell w-full px-4 sm:px-8 py-6 gap-6"):
+            with ui.row().classes("w-full items-start justify-between gap-4"):
+                with ui.column().classes("gap-2 max-w-4xl"):
+                    ui.label("HUMAN-READABLE AGREEMENT / MACHINE-ENFORCED OUTCOMES").classes(
+                        "eyebrow"
                     )
-                _preview(ui)
-            except (OSError, ValueError) as exc:
-                ui.label(f"Sample preview unavailable: {exc}").classes("text-red-800")
-
-            ui.label("Workspace").classes("text-xl font-semibold")
-            ui.label(
-                f"Pipeline: {', '.join(repository['pipelines'])}  |  "
-                f"Policies: {', '.join(repository['policies'])}"
-            ).classes("text-slate-600")
-            ui.table(
-                columns=[
-                    {"name": "name", "label": "Contract", "field": "name", "align": "left"},
-                    {
-                        "name": "path",
-                        "label": "Current ODCS file",
-                        "field": "path",
-                        "align": "left",
-                        "classes": "break-all",
-                    },
-                ],
-                rows=[
-                    {"name": name, "path": location.path.relative_to(root).as_posix()}
-                    for name, location in contracts.items()
-                ],
-            ).classes("w-full").props("wrap-cells")
-
-            ui.label("Recent runs").classes("text-lg font-medium")
-            runs = list_runs(environment_name)
-            if not runs:
-                ui.label("No recorded runs. Sandbox checks are not saved.").classes(
-                    "text-slate-600"
-                )
+                    ui.label("One agreement. Every downstream decision.").classes("display-title")
+                    ui.label(
+                        "Change a scratch ODCS contract and see ingestion, quality, generated "
+                        "dbt models, infrastructure metadata and documentation respond together."
+                    ).classes("body-copy")
+                with ui.column().classes("items-end gap-2"):
+                    ui.badge(environment.name, color="white", text_color="primary")
+                    ui.link("Visual guide", "/visual-guide/index.html", new_tab=True).classes(
+                        "mono text-sm"
+                    )
+            if not environment.allow_scenarios:
+                ui.label(
+                    f"Workbench scenarios are disabled for the {environment.name!r} environment. "
+                    "Run locally or in the ephemeral CI environment."
+                ).classes("text-red-800")
                 return
-            ui.table(
-                columns=[
-                    {"name": "run_id", "label": "Run ID", "field": "run_id", "align": "left"},
-                    {"name": "kind", "label": "Kind", "field": "kind"},
-                    {"name": "status", "label": "Status", "field": "status"},
-                    {"name": "pipeline", "label": "Pipeline", "field": "pipeline"},
-                    {"name": "started_at", "label": "Started", "field": "started_at"},
-                ],
-                rows=runs,
-            ).classes("w-full")
+            workbench = ContractWorkbench(root, session_id=_session_id(ui))
+            evidence_url = f"/workbench-evidence/{workbench.token}"
+            if evidence_url not in evidence_routes:
+                app.add_static_files(evidence_url, workbench.evidence_dir)
+                evidence_routes.add(evidence_url)
+            _workbench(ui, workbench, evidence_url)
+            _advanced_workspace(ui, root, workbench, contracts, environment_name)
 
     ui.run(host=host, port=port, title=TITLE, reload=False, show=False)
 
 
-def _contract_viewer(ui: Any, source: SourceBinding, contract: CompiledContract) -> None:
-    with ui.expansion(source.platform, icon="description").classes("w-full min-w-0"):
-        ui.label(f"ingestion.driftPolicy: {source.drift_policy}").classes("font-mono text-cyan-900")
-        for table in contract.tables:
-            if table.name not in source.feeds.values():
-                continue
-            for column in table.columns:
-                if column.allowed_values and len(column.allowed_values) > 1:
-                    ui.label(
-                        f"{column.name} enum: {', '.join(map(str, column.allowed_values))}"
-                    ).classes("font-mono text-cyan-900")
-            for field, limit in table.upper_bounds:
-                ui.label(f"SQL rejects: {field} > {limit}").classes("font-mono text-cyan-900")
-        ui.code(source.contract.read_text(encoding="utf-8"), language="yaml").classes(
-            "w-full max-h-96 overflow-auto text-xs"
-        )
-
-
-def _preview(ui: Any) -> None:
-    registry = showcase_settings()
-    contract, samples = load_samples()
-    batches = deepcopy(samples)
-    root = find_repo_root()
-    database = sandbox_database(root, session_id=_session_id(ui))
-
+def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None:
     lock = asyncio.Lock()
-    controls: list[Any] = []
-    experiment: tuple[str, SourceBinding, dict[str, tuple[str, str]]] | None = None
-    columns = {table.name: {column.name for column in table.columns} for table in contract.tables}
-    sources = sorted(
-        registry.sources.items(),
-        key=lambda item: item[1].transport.pattern != "postgres_sql",
-    )
-    for role, source in sources:
-        field_pairs = sorted(
-            (name, field)
-            for name in source.feeds.values()
-            for field in {key for row in samples["green"][name] for key in row} - columns[name]
-        )
-        if field_pairs:
-            choices = {f"{name}.{field}": (name, field) for name, field in field_pairs}
-            experiment = (role, source, choices)
-            break
+    result: WorkbenchResult | None = None
+    error: str | None = None
+    busy = False
 
-    def set_busy(busy: bool) -> None:
-        for control in controls:
-            if busy:
-                control.disable()
-            else:
-                control.enable()
-
-    refresh_drift: Callable[[], Awaitable[None]] | None = None
-    if experiment is not None:
-        source_role, source, fields = experiment
-        outcome: DriftOutcome | None = None
-        drift_error: str | None = None
-        drift_working = False
-
-        @ui.refreshable
-        def drift_view() -> None:
-            if drift_working:
-                ui.label("Loading drift experiment…")
-            elif drift_error:
-                ui.label(f"Drift experiment failed: {drift_error}").classes("text-red-800")
-            elif outcome is not None:
-                ui.label(f"Last experiment: {outcome.policy} → {outcome.action}")
-                if outcome.columns:
-                    ui.label("Landing columns: " + ", ".join(outcome.columns)).classes(
-                        "font-mono text-sm"
-                    )
-                if outcome.values:
-                    ui.label("Field values: " + ", ".join(outcome.values))
-                ui.label(_plain_output(outcome.detail)).classes(
-                    "text-sm whitespace-pre-wrap "
-                    + ("text-teal-800" if outcome.succeeded else "text-red-800")
-                )
-
-        async def run_drift() -> None:
-            nonlocal outcome, drift_error, drift_working
-            async with lock:
-                set_busy(True)
-                drift_working = True
-                drift_error = None
-                drift_view.refresh()
-                try:
-                    table, field = fields[field_choice.value]
-                    outcome = await asyncio.to_thread(
-                        load_source_policy,
-                        deepcopy(samples["green"]),
-                        choice.value,
-                        source_role,
-                        table,
-                        field,
-                        root,
-                        database,
-                    )
-                except Exception as exc:
-                    logger.exception("Drift experiment failed")
-                    outcome = None
-                    drift_error = str(exc) or type(exc).__name__
-                finally:
-                    drift_working = False
-                    set_busy(False)
-                    drift_view.refresh()
-
-        refresh_drift = run_drift
-
-    result: CommandResult | None = None
-    check_error: str | None = None
-    checking = False
+    actions = {
+        "agreed": workbench.run_agreed_batch,
+        "drift": workbench.introduce_unexpected_field,
+        "approve": workbench.approve_field,
+        "bad": workbench.send_bad_batch,
+        "loyalty": workbench.change_loyalty_tier,
+        "quarantine": workbench.remove_product_cost,
+    }
 
     @ui.refreshable
-    def check_view() -> None:
-        if checking:
-            ui.label("Loading and checking the sample…")
+    def agreement_view() -> None:
+        ui.code(workbench.agreement_excerpt(), language="yaml").classes("w-full text-xs")
+        if workbench.state == "drift":
+            ui.label("PROPOSED ADDITION").classes("eyebrow mt-4")
+            ui.code(workbench.proposal(), language="yaml").classes("w-full text-xs")
+            ui.label("Review first. Approval changes this session only.").classes("body-copy")
+        elif workbench.state == "approved":
+            ui.label("APPROVED IN SCRATCH / REVIEWED FILES UNCHANGED").classes("eyebrow mt-4")
+
+    @ui.refreshable
+    def scenario_view() -> None:
+        steps = (
+            ("01", "Run the agreed batch", "agreed", True),
+            ("02", "Introduce an unexpected field", "drift", workbench.state == "agreed"),
+            ("03", "Approve in scratch contract", "approve", workbench.state == "drift"),
+        )
+        for number, label, action, enabled in steps:
+            button = (
+                ui.button(f"{number}  {label}", on_click=lambda _, name=action: perform(name))
+                .props("flat no-caps align=left")
+                .classes("scenario-button")
+            )
+            if busy or not enabled:
+                button.disable()
+        ui.label("MORE CONTRACT CONSEQUENCES").classes("eyebrow mt-6")
+        for label, action in (
+            ("Send a bad batch", "bad"),
+            ("Change a loyalty tier", "loyalty"),
+            ("Remove a product cost", "quarantine"),
+        ):
+            button = (
+                ui.button(label, on_click=lambda _, name=action: perform(name))
+                .props("outline no-caps align=left")
+                .classes("scenario-button")
+            )
+            if busy:
+                button.disable()
+        reset = (
+            ui.button("Reset the workbench", on_click=lambda: perform("reset"))
+            .props("flat no-caps align=left")
+            .classes("scenario-button")
+        )
+        if busy:
+            reset.disable()
+        ui.label(
+            "Supporting experiments start cleanly. Everything runs against local sample data "
+            "and a disposable DuckDB file."
+        ).classes("body-copy mt-4")
+
+    @ui.refreshable
+    def result_view() -> None:
+        if busy:
+            with ui.row().classes("items-center gap-3").props("aria-live=polite"):
+                ui.spinner(size="sm", color="primary")
+                ui.label("Running the real local pipeline…")
             return
-        if check_error:
-            ui.label(f"Sandbox check failed: {check_error}").classes("text-red-800")
+        if error:
+            ui.badge("FAILED", color="red-8")
+            ui.label("The scenario could not complete").classes("panel-title")
+            ui.label(error).classes("text-red-800 whitespace-pre-wrap break-all")
+            ui.label("Reset the workbench before trying again.").classes("body-copy")
             return
         if result is None:
-            ui.label("Sandbox check has not run yet.")
+            ui.label("Start with the agreed batch").classes("panel-title")
+            ui.label(
+                "You will see gate decisions, margin outcomes, Satellite history and generated "
+                "changes here. No scenario runs until you choose it."
+            ).classes("body-copy")
             return
-        rows = batches[selector.value]
-        with ui.row().classes("items-center").props("aria-live=polite"):
-            if result.succeeded:
-                ui.badge("PASS", color="teal-8")
-                ui.label("datacontract-cli accepted this batch").classes("font-semibold")
-            else:
-                ui.badge("STOP", color="red-8")
-                ui.label("Inspect the contract output").classes("font-semibold")
-            ui.label(f"{len(rows)} feeds · {sum(map(len, rows.values()))} rows")
-        if selector.value == "red":
-            _repair_fields(ui, contract, rows)
-        with ui.expansion("Full datacontract-cli output").classes("w-full min-w-0"):
-            ui.label(
-                "The printed contract server template is overridden with the scratch file."
-            ).classes("text-sm text-slate-600")
-            ui.label(_plain_output(result.output)).classes(
-                "text-sm whitespace-pre-wrap break-all font-mono w-full"
-            )
-
-    async def run_check() -> None:
-        nonlocal result, check_error, checking
-        async with lock:
-            set_busy(True)
-            checking = True
-            check_error = None
-            check_view.refresh()
-            try:
-                result = await asyncio.to_thread(
-                    check_payloads, deepcopy(batches[selector.value]), root, database
-                )
-            except Exception as exc:
-                logger.exception("Sandbox check failed")
-                result = None
-                check_error = str(exc) or type(exc).__name__
-            finally:
-                checking = False
-                set_busy(False)
-                check_view.refresh()
-
-    async def reset() -> None:
-        batches.update(deepcopy(samples))
-        await run_check()
-
-    async def initialise() -> None:
-        if refresh_drift is not None:
-            await refresh_drift()
-        await run_check()
-
-    with ui.grid().classes("w-full grid-cols-1 md:grid-cols-2 gap-5 items-start"):
-        with ui.card().classes("w-full min-w-0 p-5 gap-4").props("flat bordered"):
-            ui.label("Would this batch pass Landing?").classes("text-xl font-semibold")
-            with ui.row().classes("w-full items-center justify-between"):
-                selector = ui.toggle(
-                    {"green": "Green sample", "red": "Red sample"},
-                    value="red",
-                    on_change=lambda _: run_check(),
-                ).props("no-caps")
-                reset_button = ui.button("Reset Sandbox", on_click=reset).props("outline no-caps")
-                controls.extend((selector, reset_button))
-            check_view()
-            recheck_button = ui.button("Recheck batch", on_click=run_check).props(
-                "no-caps unelevated"
-            )
-            controls.append(recheck_button)
-            ui.label(
-                "PASS covers Landing properties and quality only. This scratch check does not "
-                "test rolling freshness or build the Raw Vault or Consumer Mart."
-            ).classes("text-sm text-slate-600 mt-auto")
-        with ui.column().classes("w-full min-w-0 gap-4"):
-            if experiment is not None:
-                with ui.card().props("flat bordered").classes("w-full min-w-0 p-5 gap-2"):
-                    ui.label("What happens to an extra field?").classes("text-xl font-semibold")
-                    field_choice = ui.select(
-                        list(fields), value=next(iter(fields)), on_change=lambda _: run_drift()
-                    ).classes("w-full")
-                    choice = (
-                        ui.toggle(
-                            policy_names(),
-                            value=source.drift_policy,
-                            on_change=lambda _: run_drift(),
-                        )
-                        .props("no-caps")
-                        .classes("max-w-full flex-wrap")
-                    )
-                    controls.extend((field_choice, choice))
-                    ui.label(f"Green sample only. Reviewed policy: {source.drift_policy}.").classes(
-                        "text-slate-600"
-                    )
-                    drift_view()
-            with ui.card().props("flat bordered").classes("w-full min-w-0 p-5 gap-1"):
-                ui.label("Inspect Contract YAML").classes("text-xl font-semibold")
-                ui.label("Read the reviewed source files. No edits are saved.").classes(
-                    "text-slate-600"
-                )
-                for binding in registry.sources.values():
-                    if "orders" in binding.feeds:
-                        _contract_viewer(ui, binding, contract)
-
-    with ui.expansion("Source registry and warehouse plan", icon="account_tree").classes("w-full"):
-        with ui.grid().classes("w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"):
-            for role, binding in registry.sources.items():
-                with ui.card().props("flat bordered").classes("gap-1 p-4"):
-                    ui.label(role).classes("font-mono text-xs text-cyan-800")
-                    ui.label(binding.platform).classes("font-semibold text-lg")
-                    ui.label(binding.owner).classes("text-slate-600")
-                    ui.label(binding.transport.pattern).classes("font-mono")
-                    ui.label(f"{binding.collision_code} · {binding.drift_policy}")
-                    if binding.transport.pattern == "postgres_sql":
-                        ui.label("Sandbox uses the JSON fallback").classes("text-xs text-slate-600")
-        consumer = registry.consumer
-        ui.label(f"{consumer.platform}: {consumer.product_contract.parent.name} · {consumer.owner}")
-        with ui.column().classes("w-full"):
-            for table in contract.tables:
-                ui.separator()
-                ui.label(f"{table.name} / {', '.join(table.business_keys)}").classes(
-                    "font-mono text-cyan-800"
-                )
-                ui.label(f"{table.record_source} · {table.drift_policy}")
-                for plan_role, target in (
-                    ("Identity", table.dv_hub),
-                    ("Related", table.related_hub),
-                    ("History", table.dv_satellite),
-                    ("Descriptor", table.descriptor_satellite),
-                    ("Relationship", table.dv_link),
+        colours = {
+            "pass": "green-8",
+            "review": "orange-9",
+            "stop": "red-8",
+            "quarantine": "orange-10",
+            "failed": "red-8",
+        }
+        scenario_labels = {
+            "agreed": "BASELINE",
+            "drift": "NEW FIELD",
+            "approved": "SCRATCH APPROVAL",
+            "bad": "INVALID BATCH",
+            "loyalty": "HISTORY",
+            "quarantine": "MISSING COST",
+        }
+        status = "QUARANTINED" if result.status == "quarantine" else result.status.upper()
+        with ui.row().classes("items-center gap-3").props("aria-live=polite"):
+            ui.badge(status, color=colours[result.status])
+            ui.label(scenario_labels[result.scenario]).classes("eyebrow")
+        ui.label(result.headline).classes("panel-title")
+        ui.label(result.detail).classes("body-copy")
+        with ui.column().classes("w-full gap-0 mt-2"):
+            for label, value in result.facts:
+                with ui.element("div").classes("fact-row w-full"):
+                    ui.label(label).classes("fact-label")
+                    ui.label(value).classes("fact-value")
+        if result.diffs:
+            ui.label("GENERATED CHANGES").classes("eyebrow mt-5")
+            for name, text in result.diffs.items():
+                with (
+                    ui.expansion(name)
+                    .classes("w-full")
+                    .props("default-opened" if name == "Generated dbt SQL" else "")
                 ):
-                    if target:
-                        with ui.row().classes("w-full items-center"):
-                            ui.label(plan_role).classes("w-24 text-slate-600")
-                            ui.label(target).classes("font-mono")
+                    if text:
+                        ui.code(text, language="diff").classes("w-full text-xs diff-block")
+                    else:
+                        ui.label("No textual change detected.").classes("body-copy")
+        if result.history:
+            ui.label("SATELLITE HISTORY").classes("eyebrow mt-5")
+            ui.table(
+                columns=_columns(
+                    ("version", "Version"),
+                    ("loyalty_tier", "Tier"),
+                    ("record_source", "Source"),
+                    ("at", "Observed"),
+                ),
+                rows=[{key: str(value) for key, value in row.items()} for row in result.history],
+            ).classes("w-full").props("dense wrap-cells")
+        _margin_view(ui, result.report)
+        for label, filename in result.evidence.items():
+            ui.link(label, f"{evidence_url}/{filename}", new_tab=True).classes("mono text-sm")
+        with ui.expansion("Technical run evidence").classes("w-full"):
+            for name, stage in result.stages.items():
+                ui.label(name.replace("_", " ").upper()).classes("eyebrow mt-3")
+                ui.label("$ " + " ".join(stage.command)).classes("mono text-xs break-all")
+                ui.code(_plain_output(stage.output) or "No output").classes(
+                    "w-full text-xs diff-block"
+                )
+
+    def refresh() -> None:
+        agreement_view.refresh()
+        scenario_view.refresh()
+        result_view.refresh()
+
+    async def perform(action: str) -> None:
+        nonlocal result, error, busy
+        async with lock:
+            busy = True
+            error = None
+            result = None
+            refresh()
+            try:
+                if action == "reset":
+                    await asyncio.to_thread(workbench.reset)
+                else:
+                    result = await asyncio.to_thread(actions[action])
+            except Exception as exc:
+                logger.exception("Workbench scenario failed: %s", action)
+                error = str(exc) or type(exc).__name__
+            finally:
+                busy = False
+                refresh()
+
+    with ui.element("div").classes("workbench-grid w-full"):
+        with (
+            ui.element("section")
+            .classes("workbench-panel")
+            .props('aria-label="Readable agreement"')
+        ):
+            ui.label("01 / AGREEMENT").classes("eyebrow")
+            ui.label("POS orders").classes("panel-title")
             ui.label(
-                "ODCS defines the tables. Sandbox loads stay in the scratch DuckDB file."
-            ).classes("text-sm text-slate-600 mt-auto")
-    ui.timer(0.1, initialise, once=True)
+                "A selected excerpt from the actual session contract. The generator reads the "
+                "complete file, not this summary."
+            ).classes("body-copy")
+            agreement_view()
+        with ui.element("section").classes("workbench-panel").props('aria-label="Scenarios"'):
+            ui.label("02 / SCENARIOS").classes("eyebrow")
+            ui.label("Make a change").classes("panel-title")
+            scenario_view()
+        with ui.element("section").classes("workbench-panel").props('aria-label="Consequences"'):
+            ui.label("03 / CONSEQUENCES").classes("eyebrow")
+            result_view()
 
 
-def _repair_fields(
-    ui: Any, contract: CompiledContract, rows: dict[str, list[dict[str, Any]]]
+def _columns(*items: tuple[str, str]) -> list[dict[str, str]]:
+    return [{"name": name, "label": label, "field": name, "align": "left"} for name, label in items]
+
+
+def _margin_view(ui: Any, report: dict[str, Any]) -> None:
+    if report.get("lines") is None:
+        return
+    ui.label("MARGIN BY CHANNEL AND LOYALTY").classes("eyebrow mt-5")
+    totals = []
+    for row in report.get("totals", []):
+        totals.append(
+            {
+                "channel": row["channel"] or "All channels",
+                "loyalty_tier": row["loyalty_tier"] or "All tiers",
+                "lines": str(row["lines"]),
+                "sales": _money(row["sales"]),
+                "margin": _money(row["margin"]),
+            }
+        )
+    ui.table(
+        columns=_columns(
+            ("channel", "Channel"),
+            ("loyalty_tier", "Tier"),
+            ("lines", "Lines"),
+            ("sales", "Net sales"),
+            ("margin", "Gross margin"),
+        ),
+        rows=totals,
+    ).classes("w-full").props("dense wrap-cells")
+
+
+def _advanced_workspace(
+    ui: Any,
+    root: Path,
+    workbench: ContractWorkbench,
+    contracts: dict[str, Any],
+    environment_name: str,
 ) -> None:
-    columns = {
-        (table.name, column.name): column for table in contract.tables for column in table.columns
-    }
-    for issue in preview_violations(contract, rows):
-        column = columns[issue.table, issue.field]
-        row = rows[issue.table][issue.index]
-        label = f"{issue.table} ({issue.key}) / {issue.field}"
-        with ui.column().classes("w-full gap-1"):
-            if column.restricted:
-                ui.label(f"{label} (restricted)")
-            else:
-                editor = ui.number if column.logical_type in {"integer", "number"} else ui.input
-                editor(label).bind_value(row, issue.field).props("outlined").classes("w-full")
-            ui.label(f"Expected {issue.expected}").classes("text-red-800")
+    with ui.expansion("Advanced / paths and CLI run history").classes("w-full"):
+        ui.label("SESSION SCRATCH PATHS").classes("eyebrow")
+        for label, path in (
+            ("Scratch agreement", workbench.contract_path),
+            ("Scratch DuckDB", workbench.database),
+            ("Generated dbt model", workbench.staging_path),
+        ):
+            ui.label(f"{label}: {path}").classes("mono text-xs break-all")
+        ui.label("REVIEWED CONTRACT PATHS").classes("eyebrow mt-4")
+        ui.table(
+            columns=_columns(("name", "Contract"), ("path", "Path")),
+            rows=[
+                {"name": name, "path": location.path.relative_to(root).as_posix()}
+                for name, location in contracts.items()
+            ],
+        ).classes("w-full").props("dense wrap-cells")
+        ui.label("RECENT CLI RUNS").classes("eyebrow mt-4")
+        runs = list_runs(environment_name)
+        if not runs:
+            message = "No recorded CLI runs. Workbench scenarios are not saved as CLI runs."
+            ui.label(message).classes("body-copy")
+            return
+        ui.table(
+            columns=_columns(
+                ("run_id", "Run ID"),
+                ("kind", "Kind"),
+                ("status", "Status"),
+                ("pipeline", "Pipeline"),
+                ("started_at", "Started"),
+            ),
+            rows=runs,
+        ).classes("w-full").props("dense wrap-cells")
 
 
 def _session_id(ui: Any) -> str:

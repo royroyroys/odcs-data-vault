@@ -46,7 +46,7 @@ Business-key changes always require architectural review. They can affect hubs, 
 
 ## Checks and publication
 
-`make docs-export` writes a static HTML page for every registered contract under `.artifacts/contract-catalog/`.
+`make docs-export` writes the visual `index.html` and a technical datacontract-cli HTML page for every registered contract under `.artifacts/contract-catalog/`. The NiceGUI workbench assembles the same catalogue at startup. Its scratch approval exports a second technical page inside the session workspace so reviewers can compare the generated documentation without replacing the reviewed catalogue.
 
 Contract tests need a configured server. Select property checks for a narrower schema review, or omit `--checks` for the full test supported by that server:
 

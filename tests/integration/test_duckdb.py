@@ -16,6 +16,8 @@ import pytest
 from odcs_control.application.compile_contracts import compile_showcase
 from odcs_control.application.inspect_warehouse import inspect_warehouse
 from odcs_control.application.run_sandbox import run_sandbox
+from odcs_control.application.ui_sandbox import warehouse_fingerprint
+from odcs_control.application.workbench import ContractWorkbench
 from odcs_control.settings import find_repo_root
 
 
@@ -294,3 +296,69 @@ def test_strict_erp_drift_is_rejected_by_dlt(showcase: Path) -> None:
     costs.write_text("\n".join([header + ",unapproved_cost", *(row + ",99" for row in rows)]))
     with pytest.raises(PipelineStepFailed, match="unapproved_cost"):
         run_sandbox("sample_data/green", root=showcase)
+
+
+def test_workbench_runs_real_scenarios_in_an_isolated_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = find_repo_root()
+    reviewed_contract = root / "contracts/sources/pos/contract.odcs.yaml"
+    reviewed_model = root / "dbt/models/staging/stg_pos_orders.sql"
+    before_files = (reviewed_contract.read_bytes(), reviewed_model.read_bytes())
+    cli_database = tmp_path / "cli.duckdb"
+    with duckdb.connect(str(cli_database)) as connection:
+        connection.sql("create table marker as select 1 as kept")
+    monkeypatch.setenv("DUCKDB_PATH", str(cli_database))
+    monkeypatch.setenv("DATASET_PREFIX", "workbench_proof")
+    before_warehouse = warehouse_fingerprint(root)
+    workbench = ContractWorkbench(root, "integration", workspace=tmp_path / "session")
+
+    agreed = workbench.run_agreed_batch()
+    assert agreed.status == "pass"
+    assert sum(agreed.report["landing"].values()) == 19
+
+    def pickup(report: dict) -> dict:
+        return next(item for item in report["drift"] if item["field"] == "pickup_store")
+
+    assert pickup(agreed.report)["present"] is False
+
+    drift = workbench.introduce_unexpected_field()
+    assert drift.status == "review"
+    assert sum(drift.report["landing"].values()) == 38
+    assert pickup(drift.report)["present"] is True
+    with duckdb.connect(str(workbench.database), read_only=True) as connection:
+        assert (
+            "pickup_store" not in connection.table("workbench_proof_staging.stg_pos_orders").columns
+        )
+
+    approved = workbench.approve_field()
+    assert approved.status == "pass"
+    assert all("pickup_store" in diff for diff in approved.diffs.values())
+    assert "pickup_store" in workbench.staging_path.read_text(encoding="utf-8")
+    assert "pickup_store" in (workbench.evidence_dir / "pos_orders.html").read_text(
+        encoding="utf-8"
+    )
+    with duckdb.connect(str(workbench.database), read_only=True) as connection:
+        assert "pickup_store" in connection.table("workbench_proof_staging.stg_pos_orders").columns
+        assert connection.sql(
+            "select count(*) from workbench_proof_raw_vault.sat_order_pos"
+        ).fetchall() == [(6,)]
+        assert connection.sql(
+            "select sum(gross_margin_aud) from workbench_proof_information_marts.commercial_margin"
+        ).fetchall() == [(Decimal("157.50"),)]
+
+    bad = workbench.send_bad_batch()
+    assert bad.status == "stop"
+    assert set(bad.stages) == {"source_gate"}
+    loyalty = workbench.change_loyalty_tier()
+    assert loyalty.status == "pass"
+    assert [row["loyalty_tier"] for row in loyalty.history] == ["Silver", "Platinum"]
+    quarantine = workbench.remove_product_cost()
+    assert quarantine.status == "quarantine"
+    assert not quarantine.stages["consumer_gate"].succeeded
+    assert any(row["margin"] is None for row in quarantine.report["lines"])
+
+    assert (reviewed_contract.read_bytes(), reviewed_model.read_bytes()) == before_files
+    assert warehouse_fingerprint(root) == before_warehouse
+    with duckdb.connect(str(cli_database), read_only=True) as connection:
+        assert connection.sql("select kept from marker").fetchall() == [(1,)]

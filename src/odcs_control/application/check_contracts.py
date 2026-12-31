@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from odcs_control.adapters.datacontract_adapter import CommandResult, DataContractAdapter
@@ -38,14 +39,17 @@ def test_contract(contract_name: str, server: str, checks: str | None = None) ->
 
 
 def export_contracts_html(root: Path | None = None) -> list[CommandResult]:
-    """Export every registered contract to a static HTML catalogue under .artifacts/."""
+    """Export technical pages and assemble the visual catalogue under .artifacts/."""
     root = root or find_repo_root()
     adapter = DataContractAdapter()
     catalog_dir = root / CATALOG_DIR
-    return [
+    results = [
         adapter.export_html(contract, catalog_dir / f"{name}.html")
         for name, contract in contract_locations(root).items()
     ]
+    if all(result.succeeded for result in results):
+        shutil.copyfile(root / "docs" / "index.html", catalog_dir / "index.html")
+    return results
 
 
 def compare_contract(

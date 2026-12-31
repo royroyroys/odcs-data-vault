@@ -36,6 +36,12 @@ Generated models and tests are versioned alongside the [hand-written marts](../d
 
 See [replacing a platform](../config/README.md#replacing-a-platform) for the fields a new source must supply. The same control plane can protect a batch ID in manufacturing, a shipment ID in logistics, or an account ID in financial services. Each domain supplies its own contracts, samples, and reporting logic.
 
+## Interactive workbench isolation
+
+The [workbench service](../src/odcs_control/application/workbench.py) copies `config/`, `contracts/`, `sample_data/` and `dbt/` into a session workspace under `.artifacts/ui_workbench/`. Every load, compilation, dbt build, contract check and HTML export addresses that copy or its sibling scratch DuckDB file. Scratch approval therefore exercises the real compiler and runtime without editing reviewed files or using the CLI warehouse. Supporting scenarios recreate this state before they run.
+
+The [NiceGUI page](../src/odcs_control/ui/main.py) only coordinates these application services and renders their evidence. It does not duplicate gate or generator logic. `make ui` also assembles the [visual catalogue](index.html) and its technical HTML pages under `.artifacts/contract-catalog/`.
+
 ## Separate checkout exercise
 
 `make demo` runs the [PostgreSQL checkout pipeline](../src/odcs_control/application/run_pipeline.py). This is a separate exercise from the margin showcase. It scans for drift before ingestion, verifies `retail_source` in landing, then builds the vault and tests `customer_orders` for Group Finance and Merchandising & Planning. It uses the same dbt project with `curated: true` and separate schemas.

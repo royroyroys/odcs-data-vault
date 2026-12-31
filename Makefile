@@ -76,7 +76,7 @@ preview: ## Compare sample batches and see the vault plan without Docker or GCP
 demo: ## Standalone PostgreSQL DDL exercise: build customer_orders
 	$(UV_RUN) --extra pipeline odcs-control --env $(ENV) pipeline run retail_postgres --policy $(POLICY)
 
-ui: ## Repair a batch and try drift policies at http://127.0.0.1:8080
+ui: ## Open the guided contract workbench at http://127.0.0.1:8080
 	$(UV_RUN) --no-dev --extra ui odcs-control --env $(ENV) ui serve --port 8080
 
 gcp-up: ## Compile contracts and provision the optional BigQuery sandbox using ADC
@@ -87,7 +87,7 @@ gcp-up: ## Compile contracts and provision the optional BigQuery sandbox using A
 gcp-down: ## Destroy the sandbox GCP environment
 	$(QUICKSTART) destroy
 
-docs-export: ## Export all contracts as a static HTML catalogue under .artifacts/
+docs-export: ## Build the visual homepage and technical HTML catalogue under .artifacts/
 	$(UV_RUN) odcs-control contracts export-html
 
 demo-pass: ## Load six feeds, check Landing and build the margin Consumer Mart

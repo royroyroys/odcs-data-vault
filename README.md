@@ -1,6 +1,6 @@
 # ODCS Contract-Led Data Warehouse (Reference Architecture)
 
-This runnable, zero-cloud reference warehouse uses reviewed **Open Data Contract Standard (ODCS) v3.2.0 YAML** as the single source of truth for ingestion, quality gates, modelling and BI/AI definitions. Run a batch and see which data reaches a report, which changes need review and which errors stop publication.
+This runnable, zero-cloud reference warehouse uses reviewed **Open Data Contract Standard (ODCS) v3.2.0 YAML** as the single source of truth for ingestion, quality gates, generated dbt models, infrastructure metadata, documentation and BI/AI definitions. Run a batch and see which data reaches a report, which changes need review and which errors stop publication.
 
 **Tally & Twill Group** is the fictional retail example, not a platform dependency. Shopify Plus, Store POS, SAP S/4HANA and Salesforce CRM are simulated locally on DuckDB. No SaaS accounts, Docker or cloud logins required. [Play with contracts in 60 seconds](#try-it-locally) after setup, or [fork the foundation](docs/using-as-a-template.md) and change the modelling pattern, platforms, warehouse or industry.
 
@@ -28,9 +28,19 @@ flowchart TD
 | `dlt` | Append feeds to Landing and enforce schema drift policies at load time. |
 | `datacontract-cli` | Test Landing before modelling and the Consumer Mart before publication. |
 | dbt 2.0 + DuckDB | Build and test Data Vault 2.0 history and calculate merchandise margin locally. |
-| NiceGUI | Edit sample values, inspect the actual YAML and rerun checks in a scratch database. |
+| NiceGUI | Run guided scenarios, approve a field in a session scratch contract and inspect real generated consequences. |
 
 `dlt` and `datacontract-cli` read the same agreement. Neither rewrites it or silently changes the other's rules.
+
+### See one reviewed change propagate
+
+Start `make ui`, then follow the three-step workbench:
+
+1. **Run the agreed batch** to build six feeds, the Raw Vault and margin mart locally.
+2. **Introduce `pickup_store = MEL-014`**. The controlled policy keeps it in Landing, while generated staging still excludes it.
+3. **Approve in scratch contract**. Inspect the actual ODCS, generated dbt SQL, technical HTML and infrastructure diffs, then see the approved runtime behaviour.
+
+The approval changes only a session-scoped repository copy and DuckDB file. Reviewed contracts, generated repository models and the CLI warehouse stay untouched. Supporting buttons demonstrate a rejected batch, loyalty Satellite history and missing-cost quarantine. For a shorter visual explanation, run `make docs-export` and open `.artifacts/contract-catalog/index.html`; the same page links to every technical contract HTML export.
 
 ### What does a contract look like?
 
@@ -73,7 +83,7 @@ Commercial Analytics asks: **after discounts, refunds and landed costs, how much
 | --- | --- | --- | --- | --- |
 | **Stop** | Shopify sends `captured` and applies a whole A$50 voucher to an A$45 line. | Landing fails. dbt does not run. | Invalid promo sales never enter the Raw Vault. | [`make demo-fail`](docs/demo-guide.md#friday-an-unsplit-order-voucher) |
 | **Quarantine** | A new SKU sells before SAP supplies its cost. | Landing passes and dbt builds the mart. The consumer check flags it as untrusted. | Buyers do not mistake a missing cost for extra profit. | [`make demo-quarantine`](docs/demo-guide.md#thursday-a-seasonal-sku-has-no-cost) |
-| **Allow for review** | POS adds `pickup_store` (`MEL-014`). | `controlled` keeps the field in Landing, outside approved projections. | Click & Collect can launch while the team reviews the field. | [`make ui`](docs/demo-guide.md#browser-playground) |
+| **Allow for review** | POS adds `pickup_store` (`MEL-014`). | `controlled` keeps the field in Landing, outside approved projections. | Click & Collect can launch while the team reviews the field. | [`make ui`](docs/demo-guide.md#browser-contract-workbench) |
 | **Discard** | CRM exports an unapproved `customer_mobile`. | `availability` strips the field before Landing, retaining the contact. | Loyalty reporting continues without storing the phone number. | [`make demo-pass && make inspect`](docs/demo-guide.md#monday-reconcile-margin) |
 
 ## Try It Locally
@@ -92,7 +102,7 @@ make demo-reset       # Optional: delete the selected local warehouse and its lo
 
 On a fresh run, `make inspect` shows **19 Landing rows → 4 eligible order lines → A$300.00 net sales and A$157.50 gross margin**. Run it again after `demo-fail` to see the rejected rows counted alongside the previous build's unchanged results. [Offline setup, file selection and recovery](docs/operations.md).
 
-In the [playground](http://127.0.0.1:8080), open **Inspect Contract YAML**. Change order `9002` from `captured` to `paid` and recheck. Still **STOP**? Change line `901` from `50` to `15` and recheck for **PASS**. Try each POS policy or **Reset Sandbox**. The scratch checks never change your CLI warehouse or saved configuration.
+In the [contract workbench](http://127.0.0.1:8080), follow **Run the agreed batch → Introduce an unexpected field → Approve in scratch contract**. The page shows gate decisions, margin by channel and loyalty, Satellite history, generated diffs and technical evidence. **Reset the workbench** clears the session copy. No action changes the CLI warehouse or reviewed repository configuration.
 
 <details>
 <summary>Captured DuckDB output from make demo-pass and make demo-fail (pipeline stages)</summary>
@@ -125,7 +135,7 @@ make: *** [Makefile:108: demo-fail] Error 4
 
 </details>
 
-`make preview` compares samples without loading them. `make docs-export` builds an HTML contract catalogue, `make test` runs the isolated suite and `make help` lists all commands.
+`make preview` compares samples without loading them. `make docs-export` builds the visual homepage and technical HTML catalogue, `make test` runs the isolated suite and `make help` lists all commands.
 
 ## 5-Minute Code Tour
 
@@ -133,6 +143,7 @@ make: *** [Makefile:108: demo-fail] Error 4
 2. [contracts/sources/shopify/contract.odcs.yaml](contracts/sources/shopify/contract.odcs.yaml) — find the status enum, voucher query and `ingestion.driftPolicy`.
 3. [contracts/products/commercial_margin/contract.odcs.yaml](contracts/products/commercial_margin/contract.odcs.yaml) — see the grain, required costs and BI/AI definitions distinguishing gross order totals from net merchandise sales.
 4. [dbt/models/](dbt/models/) + [src/odcs_control/](src/odcs_control/) — trace the [margin joins](dbt/models/marts/commercial_margin.sql), then see where the [runner](src/odcs_control/application/run_sandbox.py) stops or proceeds.
+5. [Workbench service](src/odcs_control/application/workbench.py) + [NiceGUI page](src/odcs_control/ui/main.py) — follow scratch approval into real compilation, gates, warehouse evidence and diffs.
 
 ## Using This Repo as a Foundation (Fixed vs. Swappable)
 

@@ -31,7 +31,7 @@ For the headless core alone, use `uv sync --no-dev`. If symlinks are unavailable
 ```bash
 make test              # Unit tests and isolated DuckDB E2E
 make check             # Ruff, ty, make test, ODCS, both dbt targets and OpenTofu
-make docs-export       # HTML catalogue under .artifacts/contract-catalog/
+make docs-export       # Visual homepage and technical HTML under .artifacts/contract-catalog/
 ```
 
 For `make test-integration`, [start the disposable source](demo-guide.md#start-the-disposable-source) first. **These PostgreSQL tests and `make source-reset` drop and recreate the `retail` schema.** They compare SQL and JSON POS data and exercise checkout drift. Scenarios are enabled only for `local` and `ci`.

@@ -17,7 +17,7 @@ Keep the [ODCS v3.2.0 agreements](../contracts/), [logical registry and policies
 
 1. Update [config/showcase.yaml](../config/showcase.yaml): map each role to its owner, contract, transport, feed names, policy and unique source code. [Replacing a platform](../config/README.md#replacing-a-platform) describes the supported mappings.
 2. Replace the relevant [source agreements](../contracts/sources/) with reviewed keys, fields, server definitions and quality rules. Keep the logical fields when changing only the provider. For manufacturing work orders, logistics consignments or financial services accounts, adapt [feed types](../src/odcs_control/settings.py), projections, inspection and demo examples, then agree a new product grain and measures.
-3. Update [fixtures/](../fixtures/), [green and red samples](../sample_data/), the playground guide and expected results. Include one bad source value and one missing reference that only the product check can catch.
+3. Update [fixtures/](../fixtures/), [green and red samples](../sample_data/), [workbench scenarios](../src/odcs_control/application/workbench.py) and expected results. Include one bad source value and one missing reference that only the product check can catch.
 4. Run `uv run odcs-control contracts compile`, review the generated diff, then `make preview` and `make test`. Use a [fresh warehouse](operations.md#recover-without-losing-evidence) to validate the new example.
 
 ## Replace the warehouse

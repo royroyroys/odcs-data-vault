@@ -116,7 +116,6 @@ gcp-demo-pass: ## Run the green showcase on BigQuery
 	$(UV_RUN) --extra pipeline --extra bigquery odcs-control sandbox run sample_data/green --target bigquery
 
 gcp-demo-fail: ## Run the red showcase on BigQuery (expected non-zero)
-	$(UV_RUN) odcs-control contracts compile
 	$(UV_RUN) --extra pipeline --extra bigquery odcs-control sandbox run sample_data/red --target bigquery
 
 infra-bootstrap: ## Provision remote state and GitHub identity foundations

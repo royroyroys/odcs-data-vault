@@ -1,0 +1,18 @@
+{
+  "name": "ODCS Contract Workbench",
+  "short_name": "ODCS Workbench",
+  "description": "A local, contract-led data warehouse workbench and visual guide.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F1",
+  "theme_color": "#FAF7F1",
+  "icons": [
+    {
+      "src": "/workbench-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

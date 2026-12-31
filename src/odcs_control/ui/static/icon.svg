@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">ODCS agreement branching into warehouse outcomes</title>
+  <rect width="128" height="128" rx="20" fill="#FAF7F1"/>
+  <g fill="none" stroke="#210C02" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 22h42l16 16v42H30z"/>
+    <path d="M72 22v17h16M41 51h36M41 63h27"/>
+    <path d="M64 80v14m0 0H28v14m36-14h36v14M64 94v14"/>
+  </g>
+  <circle cx="64" cy="94" r="6" fill="#C42121"/>
+</svg>

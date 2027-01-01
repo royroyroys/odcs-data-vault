@@ -6,12 +6,12 @@ Accepted
 
 ## Decision
 
-The reviewed ODCS contract is the human-authored agreement. dlt's inferred schema never regenerates that file.
+People write and review the ODCS contract. dlt's inferred schema never regenerates it.
 
-Each ingestible schema object names a versioned central policy through `ingestion.driftPolicy`. A domain projector combines that ODCS metadata with the named policy. The dlt adapter then applies the resulting resource hints in one direction only. Source metadata drift is evaluated against the same named policy.
+Each ingestible schema object names a versioned central policy in `ingestion.driftPolicy`. A domain projector combines the ODCS metadata with that policy, and the dlt adapter applies the resulting resource hints in one direction only. Source metadata drift is evaluated against the same policy.
 
 ## Consequences
 
-Physical ingestion can accept a new column and still keep consumer guarantees unchanged. ODCS remains a standard document, with no dlt-specific JSON blobs. Policy definitions stay central and reusable, and their selection is reviewed with the contract.
+Ingestion can accept a new column while consumer guarantees stay the same. ODCS stays a standard document with no dlt-specific JSON. Policies are central and reusable, and the choice of policy is reviewed with the contract.
 
-The curated CLI's `--policy` confirms that selection. Scenario evaluation keeps explicit policy selection. The repository maintains an explicit mapping and review process, because the ODCS agreement and the dlt schema contract are two related mechanisms with different jobs.
+The curated CLI's `--policy` must match that choice, while scenario evaluation selects its policy explicitly. The repository keeps an explicit mapping and review process, because the ODCS contract and the dlt schema contract are related but do different jobs.

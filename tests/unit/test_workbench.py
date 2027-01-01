@@ -63,7 +63,7 @@ def test_scratch_approval_generates_real_diffs_without_touching_reviewed_files(
     assert workbench.state == "approved"
     assert FIELD in workbench.agreement_excerpt()
     assert set(result.diffs) == {
-        "ODCS agreement",
+        "ODCS contract",
         "Generated dbt SQL",
         "Technical documentation",
         "Infrastructure metadata",
@@ -178,7 +178,7 @@ def test_workbench_actions_run_outside_the_browser_event_loop() -> None:
     dashboard._workbench(ui, workbench, "/evidence")
 
     async def exercise() -> None:
-        task = asyncio.create_task(ui.buttons["01  Run the agreed batch"](None))
+        task = asyncio.create_task(ui.buttons["01  Run the baseline batch"](None))
         for _ in range(100):
             if started.is_set():
                 break

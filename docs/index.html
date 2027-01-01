@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#FAF7F1">
-  <meta name="description" content="See how one human-readable ODCS agreement drives a contract-led data warehouse.">
-  <title>One agreement, a consistent warehouse | ODCS</title>
+  <meta name="description" content="How one human-readable ODCS contract drives a data warehouse.">
+  <title>Contract-led data warehouse | ODCS</title>
   <style>
     :root {
       --ink: #210C02; --cream: #FAF7F1; --cream-deep: #F6F1EA;
@@ -161,21 +161,21 @@
   <main id="top">
     <div class="shell hero">
       <div>
-        <p class="eyebrow">ODCS v3.2.0 / Human review at the centre</p>
-        <h1>Write the agreement once. Let the warehouse follow.</h1>
-        <p class="lede">A readable YAML contract decides what can land, what must stop, which models get built and what a report is allowed to mean. One source of intent, not five drifting copies.</p>
+        <p class="eyebrow">ODCS v3.2.0 / Reviewed YAML contracts</p>
+        <h1>Run a data warehouse from reviewed contracts.</h1>
+        <p class="lede">A readable YAML contract decides what can land, what must stop, which models are built and what each report measure means. Ingestion, tests, models and documentation all read the same file.</p>
         <div class="actions">
           <a class="button primary" href="http://127.0.0.1:8080/">Open the contract workbench</a>
           <a class="button secondary" href="pos_orders.html">Read a technical contract</a>
         </div>
-        <p class="hero-note"><span class="pulse" aria-hidden="true"></span>Local samples. Isolated scratch files. No cloud account.</p>
+        <p class="hero-note"><span class="pulse" aria-hidden="true"></span>Runs locally on sample data. No cloud account needed.</p>
       </div>
-      <div class="map" aria-label="One ODCS agreement drives five warehouse outcomes">
-        <p class="map-title mono">ONE AGREEMENT / FIVE CONNECTED OUTCOMES</p>
+      <div class="map" aria-label="One ODCS contract drives five parts of the warehouse">
+        <p class="map-title mono">ONE CONTRACT / FIVE OUTPUTS</p>
         <div class="flow">
           <div class="agreement">
             <svg class="icon" aria-hidden="true"><use href="#i-contract"/></svg>
-            <strong>ODCS<br>agreement</strong>
+            <strong>ODCS<br>contract</strong>
             <span class="mono">v3.2.0 / reviewed YAML</span>
           </div>
           <div class="connector" aria-hidden="true"></div>
@@ -193,14 +193,14 @@
     <section id="why">
       <div class="shell">
         <div class="section-head">
-          <div><p class="eyebrow">Why contract-led</p><h2>Less translation.<br>More confidence.</h2></div>
-          <p>The agreement is both a conversation between people and an input to the system. Engineers, data owners and consumers can review the same intent that the pipeline enforces.</p>
+          <div><p class="eyebrow">Why contract-led</p><h2>One file for people<br>and the pipeline.</h2></div>
+          <p>Engineers, data owners and consumers review the same contract that the pipeline enforces.</p>
         </div>
         <div class="values">
-          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-consistency"/></svg><h3>Consistency</h3><p>Ingestion, models and documentation interpret the same reviewed fields and rules.</p></article>
-          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-simplicity"/></svg><h3>Simplicity</h3><p>Change the agreement, not a collection of disconnected configuration files.</p></article>
-          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-quality"/></svg><h3>Quality</h3><p>Bad inputs stop early. Incomplete outputs stay visibly untrusted instead of becoming KPIs.</p></article>
-          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-change"/></svg><h3>Controlled change</h3><p>New data can keep moving while its effect waits for an explicit human decision.</p></article>
+          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-consistency"/></svg><h3>Consistency</h3><p>Ingestion, models and documentation use the same reviewed fields and rules.</p></article>
+          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-simplicity"/></svg><h3>Simplicity</h3><p>Change one contract file and the generated configuration follows.</p></article>
+          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-quality"/></svg><h3>Quality</h3><p>Bad inputs stop at Landing. Incomplete outputs are flagged as untrusted before anyone reports on them.</p></article>
+          <article class="value"><svg class="icon" aria-hidden="true"><use href="#i-change"/></svg><h3>Controlled change</h3><p>New fields can land while someone decides whether to approve them.</p></article>
         </div>
       </div>
     </section>
@@ -208,13 +208,13 @@
     <section class="change" id="change">
       <div class="shell">
         <div class="section-head">
-          <div><p class="eyebrow">The workbench / reviewed change</p><h2>Watch a field earn<br>its place in the model.</h2></div>
-          <p>POS introduces an uncontracted pickup store. The workbench shows what happens before approval, then applies a small YAML addition in a scratch copy and reveals the real generated differences.</p>
+          <div><p class="eyebrow">The workbench / reviewed change</p><h2>Approve a new field<br>in the workbench.</h2></div>
+          <p>POS starts sending an uncontracted pickup store. The workbench shows what happens before approval, then adds the field to a scratch copy of the contract and shows the real generated diffs.</p>
         </div>
         <div class="steps">
-          <article class="step"><span class="number">01 / LAND</span><h3>Keep the evidence</h3><p>The controlled policy lands <span class="mono">pickup_store = MEL-014</span> for review. Generated staging still excludes it.</p></article>
-          <article class="step"><span class="number">02 / REVIEW</span><h3>See the blast radius</h3><p>Compare the proposed ODCS property with the current agreement and its stable margin output.</p></article>
-          <article class="step"><span class="number">03 / APPROVE</span><h3>Let everything follow</h3><p>Inspect the ODCS, dbt SQL, documentation and infrastructure diffs. The reviewed repository remains untouched.</p></article>
+          <article class="step"><span class="number">01 / LAND</span><h3>Land for review</h3><p>The controlled policy lands <span class="mono">pickup_store = MEL-014</span> for review. Generated staging still excludes it.</p></article>
+          <article class="step"><span class="number">02 / REVIEW</span><h3>Review the change</h3><p>Compare the proposed ODCS property with the current contract. Margin results stay the same.</p></article>
+          <article class="step"><span class="number">03 / APPROVE</span><h3>Approve and regenerate</h3><p>Inspect the ODCS, dbt SQL, documentation and infrastructure diffs. Only the scratch copy changes.</p></article>
         </div>
         <div class="actions"><a class="button secondary" href="http://127.0.0.1:8080/">Try the reviewed change</a></div>
       </div>
@@ -224,8 +224,8 @@
       <div class="shell try">
         <div>
           <p class="eyebrow">Run it yourself</p>
-          <h2>Local by default.</h2>
-          <p class="lede">The demonstration uses synthetic feeds, DuckDB and dbt. Cloud provisioning is optional and separate.</p>
+          <h2>Everything runs locally.</h2>
+          <p class="lede">The demo uses synthetic feeds, DuckDB and dbt. Cloud deployment is optional.</p>
           <ul class="command-list">
             <li><code class="mono">make setup</code><span>Install the pinned local tools.</span></li>
             <li><code class="mono">make ui</code><span>Start the interactive workbench on port 8080.</span></li>
@@ -235,8 +235,8 @@
         </div>
         <div id="catalogue">
           <p class="eyebrow">Technical reference / datacontract-cli</p>
-          <h2>Read the actual<br>agreements.</h2>
-          <p class="lede">The visual guide explains the system. These generated pages retain the complete technical detail.</p>
+          <h2>Read the full<br>contracts.</h2>
+          <p class="lede">datacontract-cli generates these pages with every technical detail of each contract.</p>
           <div class="catalogue">
             <a href="pos_orders.html"><span class="contract-name mono">pos_orders</span><small>Controlled drift, receipt rules and vault mappings</small></a>
             <a href="shopify_orders.html"><span class="contract-name mono">shopify_orders</span><small>Payment status, voucher checks and order history</small></a>
@@ -244,14 +244,14 @@
             <a href="salesforce_customers.html"><span class="contract-name mono">salesforce_customers</span><small>Loyalty identity and availability behaviour</small></a>
             <a href="commercial_margin.html"><span class="contract-name mono">commercial_margin</span><small>Consumer grain, required costs and margin definitions</small></a>
           </div>
-          <p class="note">Open this page as <span class="mono">.artifacts/contract-catalog/index.html</span> after <span class="mono">make docs-export</span> so the generated technical links are alongside it.</p>
+          <p class="note">Open this page as <span class="mono">.artifacts/contract-catalog/index.html</span> after <span class="mono">make docs-export</span> so the links to the generated technical pages work.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="shell"><span>ODCS v3.2.0 / dlt / datacontract-cli / dbt / DuckDB / NiceGUI</span><span>Human-reviewed, machine-enforced.</span></div>
+    <div class="shell"><span>ODCS v3.2.0 / dlt / datacontract-cli / dbt / DuckDB / NiceGUI</span><span>Synthetic sample data only.</span></div>
   </footer>
 </body>
 </html>

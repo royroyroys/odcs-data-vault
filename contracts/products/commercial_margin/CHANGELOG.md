@@ -1,5 +1,9 @@
 # commercial_margin
 
+## 2.0.0
+
+Remove the deprecated net_margin_aud alias. Use gross_margin_aud.
+
 ## 1.1.0
 
 Publish gross_margin_aud and source-scoped order_hk; retain net_margin_aud as a deprecated alias.

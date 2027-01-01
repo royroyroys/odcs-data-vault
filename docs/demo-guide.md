@@ -39,7 +39,7 @@ On a fresh run, `make inspect` shows **19 Landing rows**, `pickup_store` present
 | Store | `105` | A$50.00 | A$30.00 |
 | **Total** | **4** | **A$300.00** | **A$157.50** |
 
-Online order `5001` has a gross total of A$280. Less A$10 shipping, an A$50 gift card and A$20 GST, that leaves A$200 of merchandise sales. The [mart](../dbt/models/marts/commercial_margin.sql) takes the net amount after discounts and refunds and subtracts landed unit cost × retained quantity. Cancelled, pending and fully refunded orders are excluded. `gross_margin_aud` is merchandise margin at **current** cost and cohort, which differs from statutory net profit; `net_margin_aud` is a deprecated alias. Count distinct `order_hk`, because order numbers can repeat across channels.
+Online order `5001` has a gross total of A$280. Less A$10 shipping, an A$50 gift card and A$20 GST, that leaves A$200 of merchandise sales. The [mart](../dbt/models/marts/commercial_margin.sql) takes the net amount after discounts and refunds and subtracts landed unit cost × retained quantity. Cancelled, pending and fully refunded orders are excluded. `gross_margin_aud` is merchandise margin at **current** cost and cohort, which differs from statutory net profit. Count distinct `order_hk`, because order numbers can repeat across channels.
 
 ### Wednesday: a loyalty upgrade
 

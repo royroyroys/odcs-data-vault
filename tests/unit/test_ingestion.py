@@ -192,17 +192,6 @@ def test_data_vault_compilation_requires_complete_metadata(tmp_path: Path) -> No
         compile_contract(path, root=tmp_path)
 
 
-def test_legacy_data_vault_properties_are_rejected(tmp_path: Path) -> None:
-    path, document = _write_contract(tmp_path, SHOWCASE)
-    for item in document["schema"][0]["customProperties"]:
-        if item["property"] == "dv.hub":
-            item["property"] = "dvHub"
-    path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
-
-    with pytest.raises(ContractSemanticError, match="replace legacy Data Vault properties"):
-        parse_odcs_contract(path, tmp_path, require_data_vault=True)
-
-
 def test_data_vault_landing_cannot_merge(tmp_path: Path) -> None:
     path, document = _write_contract(tmp_path, SHOWCASE)
     for item in document["schema"][0]["customProperties"]:

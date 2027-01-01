@@ -45,5 +45,4 @@ margin as (
     where not l.is_gift_card and not o.is_cancelled
         and o.financial_status in ('paid', 'partially_refunded')
 )
--- Retain the original measure only as a compatibility alias.
-select margin.*, gross_margin_aud as net_margin_aud from margin
+select * from margin

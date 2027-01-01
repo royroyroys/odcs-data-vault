@@ -19,7 +19,7 @@ def duckdb_path(root: Path) -> Path:
 
 def resolve_project(environ: Mapping[str, str] | None = None) -> str:
     env = os.environ if environ is None else environ
-    project = env.get("GCP_PROJECT") or env.get("GCP_PROJECT_ID")
+    project = env.get("GCP_PROJECT")
     if not project or project == "your-gcp-project":
         raise ValueError("Set GCP_PROJECT to your BigQuery project before running the demo.")
     return project

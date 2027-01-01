@@ -55,11 +55,6 @@ def interpolate(value: str, environ: Mapping[str, str] | None = None) -> str:
     return _INTERPOLATION.sub(replace, value)
 
 
-def bigquery_type(logical_type: str) -> str:
-    """Map an ODCS logical type onto a BigQuery column type."""
-    return BQ_TYPE_MAP.get(logical_type.strip().lower(), "STRING")
-
-
 def sanitize_label(value: str) -> str:
     """Coerce a value into a valid GCP label value (lowercase, <=63 chars)."""
     cleaned = _LABEL_CHARS.sub("_", value.strip().lower()).strip("_")

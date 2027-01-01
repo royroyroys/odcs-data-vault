@@ -29,7 +29,7 @@ export DATASET_PREFIX=odcs_demo   # default landing dataset
 make gcp-up                      # review the plan before approving
 ```
 
-`make gcp-up` compiles the [four registered contracts](../config/showcase.yaml) and applies the [quickstart](../terraform/examples/quickstart/main.tf). Use fresh datasets for this version, because applying over an old POS sandbox can delete its Landing tables. Keep the exported values the same until teardown. `DATASET_PREFIX` becomes `landing_dataset` in `generated_contracts.auto.tfvars.json`. With the defaults, OpenTofu creates:
+`make gcp-up` compiles the [four registered contracts](../config/showcase.yaml) and applies the [quickstart](../terraform/examples/quickstart/main.tf). Keep the exported values the same until teardown. `DATASET_PREFIX` becomes `landing_dataset` in `generated_contracts.auto.tfvars.json`. With the defaults, OpenTofu creates:
 
 - `odcs_demo` with six initial Landing tables. dlt owns later schema changes and OpenTofu ignores them.
 - `odcs_demo_staging`, `odcs_demo_raw_vault` and `odcs_demo_information_marts`, which stay empty until dbt builds the models.
@@ -54,8 +54,6 @@ make gcp-down
 The quickstart leaves the enabled APIs and the project in place. Check the project for any remaining billable resources.
 
 ## Persistent environments
-
-**Upgrading an existing environment?** The plan can delete the old managed transformation repository and replace its service account. Back up any work in that repository and review identity changes before you approve.
 
 ### Bootstrap
 

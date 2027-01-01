@@ -67,9 +67,7 @@ def _doctor(args: argparse.Namespace) -> int:
                 "repository": "ok",
                 "source_url": "configured" if source_url else "missing",
                 "gcp_project": (
-                    "configured"
-                    if os.environ.get("GCP_PROJECT") or os.environ.get("GCP_PROJECT_ID")
-                    else "not configured"
+                    "configured" if os.environ.get("GCP_PROJECT") else "not configured"
                 ),
             },
             "executables": {
@@ -234,10 +232,10 @@ def _runs(args: argparse.Namespace) -> int:
 
 def _ui(args: argparse.Namespace) -> int:
     try:
-        from odcs_control.ui.main import serve_dashboard
+        from odcs_control.ui.main import serve_workbench
     except ImportError as exc:
         raise RuntimeError("NiceGUI requires the UI extra: uv sync --extra ui") from exc
-    serve_dashboard(args.environment, host=args.host, port=args.port)
+    serve_workbench(args.environment, host=args.host, port=args.port)
     return 0
 
 
@@ -520,8 +518,8 @@ def _parser() -> argparse.ArgumentParser:
     command = _command(group, "show", _runs, "Show a run")
     command.add_argument("run_id")
 
-    group = _group(commands, "ui", "Serve the optional NiceGUI dashboard")
-    command = _command(group, "serve", _ui, "Serve the dashboard")
+    group = _group(commands, "ui", "Serve the optional NiceGUI contract workbench")
+    command = _command(group, "serve", _ui, "Serve the contract workbench")
     command.add_argument("--host", default="127.0.0.1")
     command.add_argument("--port", type=int, default=8080)
 

@@ -21,7 +21,13 @@
 - Digital Commerce owns online orders and the separate PostgreSQL checkout exercise. Retail Operations supplies POS via PostgreSQL or its JSON snapshot. ERP, Supply Chain & Finance supplies costs; Marketing & CX supplies loyalty data. Commercial Analytics owns `commercial_margin`. Data Platform owns the control plane and Data Vault. Group Finance and Merchandising & Planning consume `customer_orders`.
 - Never hardcode brand names in `src/odcs_control/`, CLI commands or flags, OpenTofu modules, variables or prefixes, dbt generators or default dataset names. Swapping `contracts/` must not require changes to the core or infrastructure modules.
 - When explaining portability, show the same control plane applying to manufacturing, logistics and financial services.
+
+## Documentation style
+
 - Use Australian/British spelling: artefacts, behaviour, catalogue, centres, fulfilment, initialise, licence, recognised and specialised.
+- Write plain, short sentences in the active voice. Use sentence-case headings and no Oxford comma.
+- State facts directly. Avoid "X, not Y" contrasts, slogans and filler; keep explicit warnings for destructive, costly or unverified steps.
+- Call ODCS files "contracts". Keep each fact in one document and link to it from others.
 
 ## Commits and versions
 

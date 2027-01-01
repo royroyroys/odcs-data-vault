@@ -1,8 +1,8 @@
 # Drift scenarios
 
-These scenarios show what happens when a PostgreSQL checkout table changes shape. Each scenario contains `scenario.yaml`, `apply.sql`, and `revert.sql`. Scenarios run only in environments with `allow_scenarios: true`.
+These scenarios show what happens when a PostgreSQL checkout table changes shape. Each one contains `scenario.yaml`, `apply.sql` and `revert.sql`, and runs only in environments with `allow_scenarios: true`.
 
-Use `apply` and `revert` for an interactive demonstration. Use `run` for an automated check that applies the change, evaluates drift, and always reverts it.
+Use `apply` and `revert` for an interactive demo, or `run` for an automated check that applies the change, evaluates drift and always reverts it.
 
 | Scenario | What changes | Expected decision |
 | --- | --- | --- |

@@ -135,10 +135,8 @@ def serve_dashboard(environment_name: str, host: str, port: int) -> None:
         with ui.column().classes("workbench-shell w-full px-4 sm:px-8 py-6 gap-6"):
             with ui.row().classes("w-full items-start justify-between gap-4"):
                 with ui.column().classes("gap-2 max-w-4xl"):
-                    ui.label("HUMAN-READABLE AGREEMENT / MACHINE-ENFORCED OUTCOMES").classes(
-                        "eyebrow"
-                    )
-                    ui.label("One agreement. Every downstream decision.").classes("display-title")
+                    ui.label("REVIEWED CONTRACT / ENFORCED BY THE PIPELINE").classes("eyebrow")
+                    ui.label("One contract guides each pipeline step.").classes("display-title")
                     ui.label(
                         "Change a scratch ODCS contract and see ingestion, quality, generated "
                         "dbt models, infrastructure metadata and documentation respond together."
@@ -181,7 +179,7 @@ def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None
     }
 
     @ui.refreshable
-    def agreement_view() -> None:
+    def contract_view() -> None:
         ui.code(workbench.agreement_excerpt(), language="yaml").classes("w-full text-xs")
         if workbench.state == "drift":
             ui.label("PROPOSED ADDITION").classes("eyebrow mt-4")
@@ -193,7 +191,7 @@ def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None
     @ui.refreshable
     def scenario_view() -> None:
         steps = (
-            ("01", "Run the agreed batch", "agreed", True),
+            ("01", "Run the baseline batch", "agreed", True),
             ("02", "Introduce an unexpected field", "drift", workbench.state == "agreed"),
             ("03", "Approve in scratch contract", "approve", workbench.state == "drift"),
         )
@@ -205,7 +203,7 @@ def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None
             )
             if busy or not enabled:
                 button.disable()
-        ui.label("MORE CONTRACT CONSEQUENCES").classes("eyebrow mt-6")
+        ui.label("OTHER PIPELINE SCENARIOS").classes("eyebrow mt-6")
         for label, action in (
             ("Send a bad batch", "bad"),
             ("Change a loyalty tier", "loyalty"),
@@ -244,7 +242,7 @@ def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None
             ui.label("Reset the workbench before trying again.").classes("body-copy")
             return
         if result is None:
-            ui.label("Start with the agreed batch").classes("panel-title")
+            ui.label("Start with the baseline batch").classes("panel-title")
             ui.label(
                 "You will see gate decisions, margin outcomes, Satellite history and generated "
                 "changes here. No scenario runs until you choose it."
@@ -311,7 +309,7 @@ def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None
                 )
 
     def refresh() -> None:
-        agreement_view.refresh()
+        contract_view.refresh()
         scenario_view.refresh()
         result_view.refresh()
 
@@ -335,18 +333,13 @@ def _workbench(ui: Any, workbench: ContractWorkbench, evidence_url: str) -> None
                 refresh()
 
     with ui.element("div").classes("workbench-grid w-full"):
-        with (
-            ui.element("section")
-            .classes("workbench-panel")
-            .props('aria-label="Readable agreement"')
-        ):
-            ui.label("01 / AGREEMENT").classes("eyebrow")
+        with ui.element("section").classes("workbench-panel").props('aria-label="Source contract"'):
+            ui.label("01 / CONTRACT").classes("eyebrow")
             ui.label("POS orders").classes("panel-title")
             ui.label(
-                "A selected excerpt from the actual session contract. The generator reads the "
-                "complete file, not this summary."
+                "An excerpt from the session contract. The generator reads the full file."
             ).classes("body-copy")
-            agreement_view()
+            contract_view()
         with ui.element("section").classes("workbench-panel").props('aria-label="Scenarios"'):
             ui.label("02 / SCENARIOS").classes("eyebrow")
             ui.label("Make a change").classes("panel-title")
@@ -397,7 +390,7 @@ def _advanced_workspace(
     with ui.expansion("Advanced / paths and CLI run history").classes("w-full"):
         ui.label("SESSION SCRATCH PATHS").classes("eyebrow")
         for label, path in (
-            ("Scratch agreement", workbench.contract_path),
+            ("Scratch contract", workbench.contract_path),
             ("Scratch DuckDB", workbench.database),
             ("Generated dbt model", workbench.staging_path),
         ):

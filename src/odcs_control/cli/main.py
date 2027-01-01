@@ -482,7 +482,7 @@ def _parser() -> argparse.ArgumentParser:
     group = _group(commands, "transform", "Compile or execute dbt")
     for action in ("compile", "run"):
         command = _command(group, action, _transform, f"{action.title()} dbt models")
-        command.add_argument("--pipeline", help="Use a curated pipeline instead of the showcase")
+        command.add_argument("--pipeline", help="Select a curated pipeline or the showcase")
         _target(command)
 
     group = _group(commands, "verify", "Verify source, raw and consumer contracts")
@@ -512,7 +512,7 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument(
         "--postgres",
         action="store_true",
-        help="Read registered SQL feeds from local PostgreSQL instead of JSON",
+        help="Read registered SQL feeds from local PostgreSQL; use JSON snapshots by default",
     )
 
     group = _group(commands, "runs", "Inspect local run evidence")

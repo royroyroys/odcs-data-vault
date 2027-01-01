@@ -1,10 +1,10 @@
 # Architecture
 
-This page explains how the showcase turns six source feeds into the `commercial_margin` reporting table, and how a second checkout exercise uses the same control plane.
+How six source feeds become the `commercial_margin` reporting table, and how a separate checkout exercise uses the same control plane.
 
 ## From six feeds to commercial margin
 
-`make demo-pass` reads the [source registry](../config/showcase.yaml). That file names the platform, transport, landing tables, and reviewed ODCS agreement for each business role. The registry must match the agreement. If a table, drift policy, or collision code differs, the run stops.
+`make demo-pass` reads the [source registry](../config/showcase.yaml), which names the platform, transport, Landing tables and ODCS contract for each business role. If a table, drift policy or collision code in the registry differs from the contract, the run stops.
 
 | Role | Local input | What the mart needs |
 | --- | --- | --- |
@@ -13,11 +13,11 @@ This page explains how the showcase turns six source feeds into the `commercial_
 | `erp` | CSV batch | Landed unit cost per SKU and distribution centre |
 | `crm` | NDJSON export | Current loyalty tier and explicit references to both commerce systems |
 
-The [adapters](../src/odcs_control/adapters/showcase_sources.py) read the entire batch before opening the warehouse writer. `dlt` then appends all six tables in one load, with a separate policy for each resource. `datacontract test` checks each source agreement before dbt builds the vault and mart. A second gate checks the finished product. See [failure boundaries](operations.md#diagnose-a-failed-run).
+The [adapters](../src/odcs_control/adapters/showcase_sources.py) read the whole batch before opening the warehouse writer. `dlt` then appends all six tables in one load, applying each resource's own policy. `datacontract test` checks each source contract before dbt builds the vault and mart, and a second gate checks the finished product. See [failure boundaries](operations.md#diagnose-a-failed-run).
 
 ## What the compiler generates
 
-`uv run odcs-control contracts compile` generates dbt SQL, YAML tests, sources, and optional infrastructure inputs. For example, the [online agreement](../contracts/sources/shopify/contract.odcs.yaml) defines:
+`uv run odcs-control contracts compile` generates dbt SQL, YAML tests, sources and optional infrastructure inputs. For example, the [online contract](../contracts/sources/shopify/contract.odcs.yaml) defines:
 
 | ODCS says | Warehouse effect |
 | --- | --- |
@@ -27,23 +27,23 @@ The [adapters](../src/odcs_control/adapters/showcase_sources.py) read the entire
 
 The Data Vault has four jobs:
 
-- **Hubs identify business keys.** `hub_customer`, `hub_order`, and `hub_product` include a source collision code in each hash. Online and store order `5001` remain two orders.
+- **Hubs identify business keys.** `hub_customer`, `hub_order` and `hub_product` include a source collision code in each hash, so online and store order `5001` remain two orders.
 - **Links record relationships.** `lnk_order_customer` associates an order with a customer. `lnk_order_line_product` includes the line ID, so two lines of one SKU stay distinct. `lnk_customer_same_as` connects identities only through explicit CRM references.
-- **Satellites retain changes by source.** A replay adds no version. A new loyalty tier adds one. Customer segments and product names have their own history. Conflicting values within one snapshot fail the landing gate.
+- **Satellites keep each source's history.** A replay adds no version; a new loyalty tier adds one. Customer segments and product names have their own history. Conflicting values within one snapshot fail the Landing gate.
 - **The mart resolves current values.** Generated `int_*` views expose common fields to [commercial_margin](../dbt/models/marts/commercial_margin.sql). The mart selects the latest contact version and matches costs on SKU **and** centre. A missing cost stays null, so the consumer gate can reject it.
 
-Generated models and tests are versioned alongside the [hand-written marts](../dbt/models/marts/). The generated tfvars file stays local. For BigQuery, OpenTofu creates the landing tables, then ignores later schema changes so it does not undo dlt's physical column evolution. Both tools read the reviewed agreement. Both targets test landing before running the generated models. See [ADR 0004](adr/0004-portable-dbt-vault.md) for replay and warehouse semantics.
+Generated models and tests are committed alongside the [hand-written marts](../dbt/models/marts/); the generated tfvars file stays local. On BigQuery, OpenTofu creates the Landing tables and then ignores schema changes, so it never undoes columns that dlt adds. Both warehouse targets test Landing before running the generated models. See [ADR 0004](adr/0004-portable-dbt-vault.md) for replay and warehouse behaviour.
 
-See [replacing a platform](../config/README.md#replacing-a-platform) for the fields a new source must supply. The same control plane can protect a batch ID in manufacturing, a shipment ID in logistics, or an account ID in financial services. Each domain supplies its own contracts, samples, and reporting logic.
+See [replacing a platform](../config/README.md#replacing-a-platform) for what a new source must supply. The same control plane can protect a batch ID in manufacturing, a shipment ID in logistics or an account ID in financial services, with each domain supplying its own contracts, samples and reporting logic.
 
 ## Interactive workbench isolation
 
-The [workbench service](../src/odcs_control/application/workbench.py) copies `config/`, `contracts/`, `sample_data/` and `dbt/` into a session workspace under `.artifacts/ui_workbench/`. Every load, compilation, dbt build, contract check and HTML export addresses that copy or its sibling scratch DuckDB file. Scratch approval therefore exercises the real compiler and runtime without editing reviewed files or using the CLI warehouse. Supporting scenarios recreate this state before they run.
+The [workbench service](../src/odcs_control/application/workbench.py) copies `config/`, `contracts/`, `sample_data/` and `dbt/` into a session workspace under `.artifacts/ui_workbench/`. Every load, compilation, dbt build, contract check and HTML export uses that copy or the scratch DuckDB file next to it. Scratch approval therefore runs the real compiler and runtime without editing reviewed files or touching the CLI warehouse. The other scenarios recreate this state before they run.
 
-The [NiceGUI page](../src/odcs_control/ui/main.py) only coordinates these application services and renders their evidence. It does not duplicate gate or generator logic. `make ui` also assembles the [visual catalogue](index.html) and its technical HTML pages under `.artifacts/contract-catalog/`.
+The [NiceGUI page](../src/odcs_control/ui/main.py) only calls these application services and shows their results; the gate and generator logic stays in the services. `make ui` also builds the [visual catalogue](index.html) and its technical HTML pages under `.artifacts/contract-catalog/`.
 
 ## Separate checkout exercise
 
-`make demo` runs the [PostgreSQL checkout pipeline](../src/odcs_control/application/run_pipeline.py). This is a separate exercise from the margin showcase. It scans for drift before ingestion, verifies `retail_source` in landing, then builds the vault and tests `customer_orders` for Group Finance and Merchandising & Planning. It uses the same dbt project with `curated: true` and separate schemas.
+`make demo` runs the [PostgreSQL checkout pipeline](../src/odcs_control/application/run_pipeline.py), which is separate from the margin showcase. It scans for drift before ingestion, verifies `retail_source` in Landing, then builds the vault and tests `customer_orders` for Group Finance and Merchandising & Planning. It uses the same dbt project with `curated: true` and its own schemas.
 
-A new `loyalty_tier` can land and stay out of `customer_orders`, because [staging](../dbt/models/staging/stg_customers.sql) selects approved columns explicitly. Renaming `customer_id` would break the [customer-order Link](../dbt/models/raw_vault/link_customer_order.sql), so the drift scan blocks it. [Compare the decisions](demo-guide.md#compare-decisions) against the disposable source.
+A new `loyalty_tier` can land and stay out of `customer_orders`, because [staging](../dbt/models/staging/stg_customers.sql) lists approved columns explicitly. Renaming `customer_id` would break the [customer-order Link](../dbt/models/raw_vault/link_customer_order.sql), so the drift scan blocks it. [Compare the decisions](demo-guide.md#compare-decisions) against the disposable source.

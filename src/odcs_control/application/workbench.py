@@ -280,10 +280,10 @@ class ContractWorkbench:
         return WorkbenchResult(
             scenario="agreed",
             status="pass",
-            headline="The agreed batch is fit to publish",
+            headline="The baseline batch passed both gates",
             detail=(
-                "Six feeds passed the source agreements, dbt built the vault and mart, and "
-                "the consumer agreement passed. The unreviewed store field is not present."
+                "Six feeds passed their source contracts, dbt built the vault and mart, and "
+                "the consumer contract passed. The batch contains no unreviewed store field."
             ),
             facts=(
                 ("Landing", f"{sum(batch.report['landing'].values())} rows across six feeds"),
@@ -311,7 +311,7 @@ class ContractWorkbench:
         return WorkbenchResult(
             scenario="drift",
             status="review",
-            headline="The new field landed for review, not for publication",
+            headline="The new field landed and awaits approval",
             detail=(
                 "The controlled policy preserved the new value in Landing. The reviewed dbt "
                 "projection still excludes it, so existing margin results remain stable."
@@ -350,7 +350,7 @@ class ContractWorkbench:
         self._export_contract(after_html)
 
         diffs = {
-            "ODCS agreement": _diff(
+            "ODCS contract": _diff(
                 before_contract,
                 self.contract_path.read_text(encoding="utf-8"),
                 "reviewed/contract.odcs.yaml",
@@ -424,7 +424,7 @@ class ContractWorkbench:
             headline="The source gate stopped invalid data before modelling",
             detail=(
                 "An unknown payment status and a discount greater than its line total failed "
-                "the agreement. Landing retains the evidence; dbt did not run."
+                "the source contract. Landing retains the evidence; dbt did not run."
             ),
             facts=(
                 ("Source gate", "STOP"),
@@ -489,10 +489,10 @@ class ContractWorkbench:
         return WorkbenchResult(
             scenario="quarantine",
             status="quarantine",
-            headline="The mart built, but publication is quarantined",
+            headline="The consumer gate quarantined the mart",
             detail=(
                 "A seasonal SKU has sales but no landed cost. dbt preserves the row with an "
-                "unknown margin; the consumer agreement prevents it being treated as profit."
+                "unknown margin; the consumer contract blocks publication until its cost is known."
             ),
             facts=(
                 ("Source gate", "PASS"),

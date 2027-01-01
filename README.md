@@ -173,4 +173,4 @@ Start with the [template guide](docs/using-as-a-template.md). Read the [architec
 
 **BigQuery + OpenTofu:** follow the [deployment guide](docs/gcp-deployment.md#disposable-sandbox) for `make setup-gcp`, `make gcp-up`, `make gcp-demo-pass`, `make gcp-demo-fail` and `make gcp-down`. The dbt models compile for BigQuery offline. Live GCP runs are optional, have not been verified and may incur charges.
 
-[Demo guide](docs/demo-guide.md) · [Drift policies](docs/drift-policies.md) · [Governance](docs/contract-governance.md) · [Automation](docs/automation.md) · [Example Domain #1 (archive)](https://github.com/royroyroys/odcs-data-vault/tree/b9dbe401f0c8843c897469598515b78316a84b07) · [MIT licence](LICENSE)
+[Demo guide](docs/demo-guide.md) · [Drift policies](docs/drift-policies.md) · [Governance](docs/contract-governance.md) · [Automation](docs/automation.md) · [MIT licence](LICENSE)

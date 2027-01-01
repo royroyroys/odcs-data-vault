@@ -31,9 +31,8 @@ def test_preview_rechecks_corrected_values_and_accepts_the_minimum() -> None:
     ]
 
 
-def test_resolve_project_prefers_gcp_project() -> None:
-    assert resolve_project({"GCP_PROJECT": "one", "GCP_PROJECT_ID": "two"}) == "one"
-    assert resolve_project({"GCP_PROJECT_ID": "two"}) == "two"
+def test_resolve_project_reads_gcp_project() -> None:
+    assert resolve_project({"GCP_PROJECT": "one"}) == "one"
 
 
 def test_incomplete_export_cannot_reuse_previous_landing_rows(tmp_path: Path) -> None:

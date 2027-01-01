@@ -44,7 +44,7 @@ def _serve_pwa(app: Any, static: Path) -> None:
         app.get(route, include_in_schema=False)(response)
 
 
-def serve_dashboard(environment_name: str, host: str, port: int) -> None:
+def serve_workbench(environment_name: str, host: str, port: int) -> None:
     try:
         from nicegui import app, ui
     except ImportError as exc:

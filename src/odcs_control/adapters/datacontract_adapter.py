@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from odcs_control.domain.ingestion import parse_odcs_contract
-from odcs_control.settings import ContractLocation, duckdb_path, find_repo_root, resolve_project
+from odcs_control.settings import ContractLocation, duckdb_path, find_repo_root
 
 LANDING_DIMENSIONS = (
     "accuracy",
@@ -79,8 +79,6 @@ class DataContractAdapter:
             )
             if dataset_prefix:
                 env["DATASET_PREFIX"] = dataset_prefix
-        elif server == "bigquery" and "GCP_PROJECT_ID" in env:
-            env["GCP_PROJECT"] = resolve_project()
         if mart_dataset:
             env["BQ_MARTS_DATASET"] = mart_dataset
         return self._run(*arguments, str(contract.path), env=env)

@@ -30,7 +30,6 @@ def _load_append_only(
     database: Path | None = None,
     pipelines_dir: Path | None = None,
     pipeline_name: str = "odcs_sandbox",
-    policy_overrides: dict[str, str] | None = None,
 ) -> list[str]:
     try:
         import dlt
@@ -42,15 +41,7 @@ def _load_append_only(
     configs = {}
     for source in registry.sources.values():
         tables = tuple(source.feeds.values())
-        override = None
-        if policy_overrides:
-            selected = {policy_overrides[table] for table in tables if table in policy_overrides}
-            if len(selected) > 1:
-                raise ValueError(f"{source.platform}: landing tables must share one drift policy")
-            override = next(iter(selected), None)
-        for config in project_dlt_resources(
-            source.contract, root, tables, policy_override=override
-        ):
+        for config in project_dlt_resources(source.contract, root, tables):
             configs[config.name] = config
     schema = schema_from_resource_configs(pipeline_name, tuple(configs.values()))
     resources = []

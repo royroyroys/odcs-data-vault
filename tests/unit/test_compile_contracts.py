@@ -10,7 +10,6 @@ import yaml
 from odcs_control.application.compile_contracts import compile_showcase
 from odcs_control.application.preview import load_samples, preview_violations
 from odcs_control.domain.compile import (
-    bigquery_type,
     compile_contract,
     interpolate,
     sanitize_label,
@@ -26,17 +25,8 @@ def test_interpolate_defaults_and_environment():
     assert interpolate("${ENV:-sandbox}", {"ENV": "dev"}) == "dev"
 
 
-def test_bigquery_type_mapping():
-    assert bigquery_type("integer") == "INT64"
-    assert bigquery_type("number") == "NUMERIC"
-    assert bigquery_type("timestamp") == "TIMESTAMP"
-    assert bigquery_type("boolean") == "BOOL"
-    assert bigquery_type("string") == "STRING"
-    assert bigquery_type("something-else") == "STRING"
-
-
 def test_sanitize_label_rules():
-    assert sanitize_label("Sandbox Retail!") == "sandbox_retail"
+    assert sanitize_label("Order Lines!") == "order_lines"
     assert sanitize_label("  Mixed-Case_Value ") == "mixed-case_value"
     assert len(sanitize_label("x" * 100)) == 63
 

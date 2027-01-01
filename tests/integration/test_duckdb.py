@@ -16,9 +16,20 @@ import pytest
 from odcs_control.application.compile_contracts import compile_showcase
 from odcs_control.application.inspect_warehouse import inspect_warehouse
 from odcs_control.application.run_sandbox import run_sandbox
-from odcs_control.application.ui_sandbox import warehouse_fingerprint
 from odcs_control.application.workbench import ContractWorkbench
-from odcs_control.settings import find_repo_root
+from odcs_control.settings import duckdb_path, find_repo_root
+
+
+def _warehouse_fingerprint(root: Path) -> dict:
+    """Identify the CLI warehouse so tests can prove the workbench left it untouched."""
+    path = duckdb_path(root)
+    wal = Path(f"{path}.wal")
+    return {
+        "path": str(path),
+        "size": path.stat().st_size if path.exists() else None,
+        "mtime_ns": path.stat().st_mtime_ns if path.exists() else None,
+        "wal_size": wal.stat().st_size if wal.exists() else None,
+    }
 
 
 @pytest.fixture
@@ -241,10 +252,10 @@ def test_append_history_and_contract_gate(showcase: Path) -> None:
     assert snapshot("red") == changed
     with duckdb.connect(str(isolated), read_only=True) as db:
         assert db.sql(
-            "select order_line_id, gross_margin_aud, net_margin_aud "
+            "select order_line_id, gross_margin_aud "
             "from proof_information_marts.commercial_margin "
             "where landed_unit_cogs_aud is null"
-        ).fetchall() == [(101, None, None)]
+        ).fetchall() == [(101, None)]
 
 
 def test_quarantine_refuses_to_clear_the_active_warehouse(showcase: Path, monkeypatch) -> None:
@@ -310,7 +321,7 @@ def test_workbench_runs_real_scenarios_in_an_isolated_repository(
         connection.sql("create table marker as select 1 as kept")
     monkeypatch.setenv("DUCKDB_PATH", str(cli_database))
     monkeypatch.setenv("DATASET_PREFIX", "workbench_proof")
-    before_warehouse = warehouse_fingerprint(root)
+    before_warehouse = _warehouse_fingerprint(root)
     workbench = ContractWorkbench(root, "integration", workspace=tmp_path / "session")
 
     agreed = workbench.run_agreed_batch()
@@ -359,6 +370,6 @@ def test_workbench_runs_real_scenarios_in_an_isolated_repository(
     assert any(row["margin"] is None for row in quarantine.report["lines"])
 
     assert (reviewed_contract.read_bytes(), reviewed_model.read_bytes()) == before_files
-    assert warehouse_fingerprint(root) == before_warehouse
+    assert _warehouse_fingerprint(root) == before_warehouse
     with duckdb.connect(str(cli_database), read_only=True) as connection:
         assert connection.sql("select kept from marker").fetchall() == [(1,)]

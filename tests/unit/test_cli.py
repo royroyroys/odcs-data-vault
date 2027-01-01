@@ -27,7 +27,6 @@ def test_config_validate() -> None:
 
 def test_preview_compares_real_batches_without_cloud_configuration(monkeypatch) -> None:
     monkeypatch.delenv("GCP_PROJECT", raising=False)
-    monkeypatch.delenv("GCP_PROJECT_ID", raising=False)
     exit_code, output, error = invoke("--format", "json", "sandbox", "preview")
     assert exit_code == 0, error
     preview = json.loads(output)

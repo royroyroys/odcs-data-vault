@@ -13,7 +13,7 @@ from odcs_control.adapters.datacontract_adapter import CommandResult, DataContra
 from odcs_control.application.compile_contracts import compile_showcase
 from odcs_control.application.workbench import FIELD, ContractWorkbench, WorkbenchResult
 from odcs_control.settings import find_repo_root
-from odcs_control.ui import main as dashboard
+from odcs_control.ui import main as workbench_ui
 
 
 def _digest(path: Path) -> str:
@@ -175,7 +175,7 @@ def test_workbench_actions_run_outside_the_browser_event_loop() -> None:
     workbench.agreement_excerpt = lambda: "apiVersion: v3.2.0\n"
     workbench.proposal = lambda: "- name: pickup_store\n"
 
-    dashboard._workbench(ui, workbench, "/evidence")
+    workbench_ui._workbench(ui, workbench, "/evidence")
 
     async def exercise() -> None:
         task = asyncio.create_task(ui.buttons["01  Run the baseline batch"](None))
